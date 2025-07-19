@@ -5,7 +5,7 @@
 
 
 
-*Navigate to the 'Market Structure' report to find the long option plays --> buy ATM or slightly OTM calls/puts depeneding on the play, wait for profit --> take profits quickly
+*Navigate to the 'Market Structure' report to find the long option plays --> buy ATM or slightly OTM calls/puts depending on the play, wait for profit --> take profits quickly
 
 *Navigate to the 'Unusual Volume' report to find the option flow from the day --> best to follow expiries further out <-- closer expiries are much riskier and less chance of profiting
 
