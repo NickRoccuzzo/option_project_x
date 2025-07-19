@@ -1,4 +1,4 @@
 # option_project_x
 
-# Download 'option_project_x' folder
-# Run >> 'option_project_x/app.py'
+1. Download 'option_project_x' folder
+2. Run >> 'option_project_x/app.py'
