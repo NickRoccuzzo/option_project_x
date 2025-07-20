@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 import plotly.graph_objects as go
+from typing import Any, Dict, List, Union
 
 # Overall graph dimensions
-GRAPH_WIDTH: int = 1200
+GRAPH_WIDTH: int = 1000
 GRAPH_HEIGHT: int = 500
 NAV_GAP = "1rem"
 NAV_MARGIN = "1.5rem"
@@ -19,12 +20,10 @@ class ThemeColors:
     TEXT_PRIMARY: str = "#e8ebe8"
     TEXT_ON_DARK: str = "#ffffff"
 
-    # Fonts
+    # OI Font/Sizing
     FONT_FAMILY: str = "Arial, sans-serif"
     TITLE_FONT_FAMILY: str = "Times New Roman, serif"
-
-    # Title styling
-    TITLE_FONT_SIZE: int = 30
+    TITLE_FONT_SIZE: int = 20
 
     # Marker sizing
     SIZE_FLOOR: int = 10
@@ -91,7 +90,7 @@ BASE_LAYOUT = {
         "side": "left"
     },
     "yaxis2": {
-        "title": "Total Chain OI",
+        "title": "Open Interest",
         "title_font": {
             "family": ThemeColors.TITLE_FONT_FAMILY,
             "size": ThemeColors.TITLE_FONT_SIZE,
@@ -135,8 +134,7 @@ def finalize_fig(fig: go.Figure, revision: str = None) -> go.Figure:
 
 
 def build_option_chain_layout(
-    *, symbol: str, last_price: float | None, idx: list[int], labels: list[str]
-) -> dict:
+    *, symbol: str, last_price: float | None, idx: List[int], labels: List[str]) -> Dict[str, Any]:
     """
     Return layout kwargs for the option chain figure.
     """
@@ -144,8 +142,16 @@ def build_option_chain_layout(
     if last_price is not None:
         title += f" | Last: ${last_price:.2f}"
 
-    layout = dict(BASE_LAYOUT)
+    # Shallow‐copy BASE_LAYOUT > we don’t touch the original
+    layout: Dict[str, Any] = dict(BASE_LAYOUT)
+
+    # Now copy & widen the X-axis sub‐dict
+    xaxis: Dict[str, Any] = dict(layout["xaxis"])
+    xaxis["tickvals"] = idx     # now allowed
+    xaxis["ticktext"] = labels  # now allowed
+    layout["xaxis"] = xaxis
+
+    # Set the title
     layout["title"] = title
-    layout["xaxis"]["tickvals"] = idx
-    layout["xaxis"]["ticktext"] = labels
     return layout
+
