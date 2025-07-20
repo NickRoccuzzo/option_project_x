@@ -1,37 +1,45 @@
 # query_options.py
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import sqlite3
 import time
 import numpy as np
 import pandas as pd
+########################################################################################################################
+                        # // INITIAL SETUP AND HELPER FUNCTIONS
+
+#// Option Chain Data Source -- yfinance:
 import yfinance as yf
 
-                        # // HELPER FUNCTIONS:
-
-# 'Source of Truth':
+#// 'Source of Truth' for tickers -- sectors/industries/tickers:
 TICKERS_FILE = 'tickers.json'
-DB_FILE = os.path.abspath("options.db")
 
-# Logging
+#// SQLiteDB File (/local) -- option chain data is stored here:
+SQLITE_DB_FILE = os.path.abspath("options.db")
+
+#// Logging config
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     handlers=[
-        logging.FileHandler("option_ingest.log"),
+        RotatingFileHandler(
+            "option_ingest.log",
+            maxBytes=5 * 1024 * 1024,   #rotate
+            backupCount=0               #no backups, log gets deleted at 5MB
+        ),
         logging.StreamHandler()
     ]
 )
+
 logger = logging.getLogger(__name__)
 
-
-# Divide-against-zero-helper
+#// Divide-against-zero-helper
 def safe_divide(n: float, d: float) -> float:
     return n / d if d and not np.isnan(d) else 0.0
 
-
-# 'Unusualness' helper for giving ranks+labels to individual unusual volume ratios for call/put contracts
+#// gives ranks&labels to to describe the volume > OI ratio of particular option contracts
 def interpret_unusualness(ratio):
     if np.isnan(ratio) or ratio == 0:
         return "Unranked"
@@ -58,13 +66,13 @@ def interpret_unusualness(ratio):
     else:
         return "60x"
 
-# - used  for 'unusual volume report' downstream
+#// used for 'unusual volume report' downstream, which is then used in the dash page 'unusual.py'
 UNUSUAL_THRESHOLDS = {"5-7x", "7-10x", "10-20x", "20-40x", "40-60x️", "60x"}
 
-
-# - used for 'market structure report'
+#// used for 'market structure report' downstream, which is then used in the dash page 'market_structure.py'
 OTM_THRESHOLDS = 0.30   # -- ±30% OTM
 
+########################################################################################################################
 
                         # // MAIN INGEST
 def pull_option_chain(ticker, expiration_date):
@@ -392,4 +400,4 @@ for info in all_tickers:
             upsert_market_structure([ms_row])
 
     logger.info(f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual")
-    time.sleep(1.1)
+    time.sleep(0.93)

@@ -10,12 +10,20 @@
         "full_name": "Corteva, Inc."
       },
       {
-        "symbol": "MOS",
-        "full_name": "The Mosaic Company"
-      },
-      {
         "symbol": "FMC",
         "full_name": "FMC Corporation"
+      },
+      {
+        "symbol": "MOS",
+        "full_name": "Mosaic Company"
+      },
+      {
+        "symbol": "NTR",
+        "full_name": "Nutrien Ltd"
+      },
+      {
+        "symbol": "SMG",
+        "full_name": "Scotts Miracle-Gro Company"
       }
     ],
     "Aluminum": [
@@ -26,6 +34,10 @@
       {
         "symbol": "CENX",
         "full_name": "Century Aluminum Company"
+      },
+      {
+        "symbol": "CSTM",
+        "full_name": "Constellium SE"
       }
     ],
     "Building_Materials": [
@@ -34,8 +46,20 @@
         "full_name": "CRH plc"
       },
       {
-        "symbol": "SUM",
-        "full_name": "Something Something"
+        "symbol": "CX",
+        "full_name": "Cemex S.A.B. De C.V. ADR"
+      },
+      {
+        "symbol": "JHX",
+        "full_name": "James Hardie Industries Plc"
+      },
+      {
+        "symbol": "AMRZ",
+        "full_name": "Amrize Ltd"
+      },
+      {
+        "symbol": "TTAM",
+        "full_name": "Titan America SA"
       }
     ],
     "Chemicals": [
@@ -66,78 +90,216 @@
       {
         "symbol": "TROX",
         "full_name": "Tronox Holdings plc"
+      },
+      {
+        "symbol": "GPRE",
+        "full_name": "Green Plains Inc"
+      }
+    ],
+    "Coking_Coal": [
+      {
+        "symbol": "METC",
+        "full_name": "Ramaco Resources Inc"
+      },
+      {
+        "symbol": "AREC",
+        "full_name": "American Resources Corporation"
       }
     ],
     "Copper": [
       {
         "symbol": "FCX",
         "full_name": "Freeport-McMoRan Inc."
+      },
+      {
+        "symbol": "HBM",
+        "full_name": "Hudbay Minerals Inc"
+      },
+      {
+        "symbol": "TGB",
+        "full_name": "Taseko Mines Ltd"
+      },
+      {
+        "symbol": "IE",
+        "full_name": "Ivanhoe Electric Inc"
+      },
+      {
+        "symbol": "SCCO",
+        "full_name": "Southern Copper Corporation"
       }
     ],
     "Gold": [
       {
-        "symbol": "CDE",
-        "full_name": "Coeur Mining, Inc."
+        "symbol": "BTG",
+        "full_name": "B2gold Corp"
       },
       {
-        "symbol": "GORO",
-        "full_name": "Gold Resource Corporation"
+        "symbol": "KGC",
+        "full_name": "Kinross Gold Corp"
       },
       {
         "symbol": "NEM",
         "full_name": "Newmont Corporation"
       },
       {
+        "symbol": "NGD",
+        "full_name": "New Gold Inc"
+      },
+      {
+        "symbol": "FSM",
+        "full_name": "Fortuna Mining Corp"
+      },
+      {
+        "symbol": "EQX",
+        "full_name": "Equinox Gold Corp"
+      },
+      {
+        "symbol": "CDE",
+        "full_name": "Coeur Mining Inc"
+      },
+      {
+        "symbol": "IAG",
+        "full_name": "Iamgold Corp"
+      },
+      {
+        "symbol": "B",
+        "full_name": "Barrick Mining Corp"
+      },
+      {
+        "symbol": "SAND",
+        "full_name": "Sandstorm Gold"
+      },
+      {
+        "symbol": "PAAS",
+        "full_name": "Pan American Silver Corp"
+      },
+      {
+        "symbol": "AGI",
+        "full_name": "Alamos Gold Inc"
+      },
+      {
         "symbol": "NG",
-        "full_name": "NovaGold Resources Inc."
+        "full_name": "Novagold Resources Inc"
+      },
+      {
+        "symbol": "HMY",
+        "full_name": "Harmony Gold Mining Co Ltd ADR"
       },
       {
         "symbol": "SSRM",
-        "full_name": "SSR Mining Inc."
+        "full_name": "SSR Mining Inc"
       },
       {
-        "symbol": "GLD",
-        "full_name": "SPDR Gold Shares"
+        "symbol": "GFI",
+        "full_name": "Gold Fields Ltd ADR"
       },
       {
-        "symbol": "GOLD",
-        "full_name": "Barrick Mining Corporation"
+        "symbol": "AU",
+        "full_name": "AngloGold Ashanti Plc"
       },
       {
-        "symbol": "GDX",
-        "full_name": "VanEck Gold Miners ETF"
+        "symbol": "GORO",
+        "full_name": "Gold Resource Corp"
+      },
+      {
+        "symbol": "AEM",
+        "full_name": "Agnico Eagle Mines Ltd"
+      },
+      {
+        "symbol": "WPM",
+        "full_name": "Wheaton Precious Metals Corp"
       }
     ],
     "Silver": [
       {
-        "symbol": "SLV",
-        "full_name": "iShares Silver Trust"
+        "symbol": "EXK",
+        "full_name": "Endeavor Silver Corp"
       },
       {
         "symbol": "AG",
         "full_name": "First Majestic Silver Corp."
+      },
+      {
+        "symbol": "SVM",
+        "full_name": "Silvercorp Metals Inc"
       }
     ],
     "Industrial_Metals_and_Mining": [
+      {
+        "symbol": "NAK",
+        "full_name": "Northern Dynasty Minerals Ltd"
+      },
+      {
+        "symbol": "VALE",
+        "full_name": "Value S.A. ADR"
+      },
+      {
+        "symbol": "MP",
+        "full_name": "MP Materials Corporation"
+      },
+      {
+        "symbol": "WWR",
+        "full_name": "Westwater Resources Inc"
+      },
+      {
+        "symbol": "LAC",
+        "full_name": "Lithium Americas Corp (NewCo)"
+      },
+      {
+        "symbol": "UAMY",
+        "full_name": "United States Antimony Corp"
+      },
+      {
+        "symbol": "TMC",
+        "full_name": "TMC the metals company Inc"
+      },
+      {
+        "symbol": "CRML",
+        "full_name": "Critical Metals Corp"
+      },
       {
         "symbol": "ABAT",
         "full_name": "American Battery Technology Company"
       },
       {
-        "symbol": "MP",
-        "full_name": "MP Materials Corp."
+        "symbol": "USAR",
+        "full_name": "USA Rare Earth Inc"
       },
       {
-        "symbol": "UAMY",
-        "full_name": "United States Antimony Corporation"
+        "symbol": "BHP",
+        "full_name": "BHP Group Limited ADR"
       },
       {
         "symbol": "RIO",
-        "full_name": "Rio Tinto Group"
+        "full_name": "Rio Tinto plc ADR"
+      },
+      {
+        "symbol": "SGML",
+        "full_name": "Sigma Lithium Corporation"
+      },
+      {
+        "symbol": "NB",
+        "full_name": "NioCorp Developments Ltd"
       },
       {
         "symbol": "OMEX",
-        "full_name": "Odyssey Marine Exploration, Inc."
+        "full_name": "Odyssey Marine Exploration, Inc"
+      },
+      {
+        "symbol": "TECK",
+        "full_name": "Teck Resources Ltd"
+      },
+      {
+        "symbol": "SLI",
+        "full_name": "Standard Lithium Ltd"
+      },
+      {
+        "symbol": "GSM",
+        "full_name": "Ferroglobe Plc"
+      },
+      {
+        "symbol": "LAR",
+        "full_name": "Lithium Argentina AG"
       }
     ],
     "Precious_Metals_and_Mining": [
@@ -146,8 +308,20 @@
         "full_name": "Hecla Mining Company"
       },
       {
-        "symbol": "LODE",
-        "full_name": "Comstock Inc."
+        "symbol": "SBSW",
+        "full_name": "Sibanye Stillwater Limited ADR"
+      },
+      {
+        "symbol": "PPTA",
+        "full_name": "Perpetua Resources Corp"
+      },
+      {
+        "symbol": "PLG",
+        "full_name": "Platinum Group Metals Ltd"
+      },
+      {
+        "symbol": "MUX",
+        "full_name": "McEwen Inc"
       }
     ],
     "Specialty_Chemicals": [
@@ -192,6 +366,18 @@
         "full_name": "International Flavors & Fragrances Inc."
       },
       {
+        "symbol": "LIN",
+        "full_name": "Linde Plc"
+      },
+      {
+        "symbol": "LYB",
+        "full_name": "LyondellBasell Industries NV"
+      },
+      {
+        "symbol": "LWLG",
+        "full_name": "Lightwave Logic Inc"
+      },
+      {
         "symbol": "PPG",
         "full_name": "PPG Industries, Inc."
       },
@@ -202,12 +388,40 @@
       {
         "symbol": "SHW",
         "full_name": "The Sherwin-Williams Company"
+      },
+      {
+        "symbol": "SSL",
+        "full_name": "Sasol Ltd ADR"
+      },
+      {
+        "symbol": "SQM",
+        "full_name": "Sociedad Quimica y Minera"
+      },
+      {
+        "symbol": "WLK",
+        "full_name": "Westlake Corporation"
       }
     ],
     "Steel": [
       {
         "symbol": "CLF",
         "full_name": "Cleveland-Cliffs Inc."
+      },
+      {
+        "symbol": "ASTL",
+        "full_name": "Algoma Steel Group Inc"
+      },
+      {
+        "symbol": "MT",
+        "full_name": "ArcelorMittal"
+      },
+      {
+        "symbol": "GGB",
+        "full_name": "Gerdau S.A. ADR"
+      },
+      {
+        "symbol": "SID",
+        "full_name": "Companhia Siderurgica Nacional ADR"
       },
       {
         "symbol": "NUE",
@@ -272,6 +486,10 @@
       {
         "symbol": "TTWO",
         "full_name": "Take-Two Interactive Software, Inc."
+      },
+      {
+        "symbol": "PLTK",
+        "full_name": "Playtika Holding Corp"
       }
     ],
     "Entertainment": [
@@ -346,8 +564,20 @@
         "full_name": "Angi Inc."
       },
       {
+        "symbol": "ASST",
+        "full_name": "Asset Entities Inc."
+      },
+      {
         "symbol": "BMBL",
         "full_name": "Bumble Inc."
+      },
+      {
+        "symbol": "BILI",
+        "full_name": "Bilibili Inc"
+      },
+      {
+        "symbol": "BZ",
+        "full_name": "Kanzhun Ltd ADR"
       },
       {
         "symbol": "DASH",
@@ -356,6 +586,10 @@
       {
         "symbol": "DJT",
         "full_name": "Trump Media & Technology Group Corp."
+      },
+      {
+        "symbol": "EB",
+        "full_name": "EventBrite Inc"
       },
       {
         "symbol": "GETY",
@@ -372,6 +606,10 @@
       {
         "symbol": "GRPN",
         "full_name": "Groupon, Inc."
+      },
+      {
+        "symbol": "GENI",
+        "full_name": "Genius Sports Limited"
       },
       {
         "symbol": "KIND",
@@ -398,24 +636,56 @@
         "full_name": "Snap Inc."
       },
       {
+        "symbol": "SEAT",
+        "full_name": "Vivid Seats Inc"
+      },
+      {
+        "symbol": "TME",
+        "full_name": "Tencent Music Entertainment Group"
+      },
+      {
+        "symbol": "TBLA",
+        "full_name": "Taboola.com Ltd"
+      },
+      {
         "symbol": "UPWK",
         "full_name": "Upwork Inc."
       },
       {
+        "symbol": "UPXI",
+        "full_name": "Upexi Inc."
+      },
+      {
         "symbol": "Z",
         "full_name": "Zillow Group, Inc."
+      },
+      {
+        "symbol": "ZIP",
+        "full_name": "ZipRecruiter Inc"
       }
     ],
     "Publishing": [
       {
         "symbol": "NYT",
         "full_name": "The New York Times Company"
+      },
+      {
+        "symbol": "GCI",
+        "full_name": "Gannett Co Inc"
+      },
+      {
+        "symbol": "PSO",
+        "full_name": "Pearson plc ADR"
       }
     ],
     "Telecom_Services": [
       {
         "symbol": "ATUS",
         "full_name": "Altice USA, Inc."
+      },
+      {
+        "symbol": "BCE",
+        "full_name": "BCE Inc."
       },
       {
         "symbol": "CHTR",
@@ -446,12 +716,20 @@
         "full_name": "Lumen Technologies, Inc."
       },
       {
+        "symbol": "SATS",
+        "full_name": "EchoStar Corp"
+      },
+      {
         "symbol": "T",
         "full_name": "AT&T Inc."
       },
       {
         "symbol": "TMUS",
         "full_name": "T-Mobile US, Inc."
+      },
+      {
+        "symbol": "VOD",
+        "full_name": "Vodafone Group plc ADR"
       },
       {
         "symbol": "VZ",
@@ -466,12 +744,24 @@
         "full_name": "FIGS, Inc."
       },
       {
+        "symbol": "GOOS",
+        "full_name": "Canada Goose Holdings Inc"
+      },
+      {
         "symbol": "HBI",
         "full_name": "Hanesbrands Inc."
       },
       {
         "symbol": "LEVI",
         "full_name": "Levi Strauss & Co."
+      },
+      {
+        "symbol": "PVH",
+        "full_name": "PVH Corp"
+      },
+      {
+        "symbol": "ZGN",
+        "full_name": "Ermenegildo Zegna N.V"
       },
       {
         "symbol": "UA",
@@ -496,12 +786,24 @@
         "full_name": "Abercrombie & Fitch Co."
       },
       {
+        "symbol": "BURL",
+        "full_name": "Burlington Stores Inc."
+      },
+      {
+        "symbol": "CRI",
+        "full_name": "Carters Inc."
+      },
+      {
         "symbol": "FL",
         "full_name": "Foot Locker, Inc."
       },
       {
         "symbol": "GAP",
         "full_name": "The Gap, Inc."
+      },
+      {
+        "symbol": "LULU",
+        "full_name": "Lululemon Athletica inc"
       },
       {
         "symbol": "ROST",
@@ -530,8 +832,8 @@
         "full_name": "Ford Motor Company"
       },
       {
-        "symbol": "FFIE",
-        "full_name": ""
+        "symbol": "FFAI",
+        "full_name": "Faraday Future Intelligent Electric Inc"
       },
       {
         "symbol": "GM",
@@ -546,18 +848,38 @@
         "full_name": "Rivian Automotive, Inc."
       },
       {
+        "symbol": "STLA",
+        "full_name": "Stellantis N.V"
+      },
+      {
         "symbol": "TSLA",
         "full_name": "Tesla, Inc."
       },
       {
-        "symbol": "WKHS",
-        "full_name": "Workhorse Group Inc."
+        "symbol": "PSNY",
+        "full_name": "Polestar Automotive Holding UK PLC ADR"
       }
     ],
     "Autoparts": [
       {
         "symbol": "ADNT",
         "full_name": "Adient plc"
+      },
+      {
+        "symbol": "AAP",
+        "full_name": "Advance Auto Parts Inc"
+      },
+      {
+        "symbol": "APTV",
+        "full_name": "Aptiv Plc"
+      },
+      {
+        "symbol": "ALV",
+        "full_name": "Autoliv Inc."
+      },
+      {
+        "symbol": "ALSN",
+        "full_name": "Allison Transmission Holdings Inc"
       },
       {
         "symbol": "AXL",
@@ -572,6 +894,10 @@
         "full_name": "Dana Incorporated"
       },
       {
+        "symbol": "FRSX",
+        "full_name": "Foresight Autonomous Holdings Ltd ADR"
+      },
+      {
         "symbol": "GNTX",
         "full_name": "Gentex Corporation"
       },
@@ -581,11 +907,39 @@
       },
       {
         "symbol": "GT",
-        "full_name": "The Goodyear Tire & Rubber Company"
+        "full_name": "Goodyear Tire & Rubber Co"
+      },
+      {
+        "symbol": "HSAI",
+        "full_name": "Hesai Group ADR"
+      },
+      {
+        "symbol": "HYLN",
+        "full_name": "Hyliion Holdings Corporation"
+      },
+      {
+        "symbol": "INVZ",
+        "full_name": "Innoviz Technologies Inc."
       },
       {
         "symbol": "LAZR",
         "full_name": "Luminar Technologies, Inc."
+      },
+      {
+        "symbol": "MVST",
+        "full_name": "Microvast Holdings Inc."
+      },
+      {
+        "symbol": "MBLY",
+        "full_name": "Mobileye Global"
+      },
+      {
+        "symbol": "MGA",
+        "full_name": "Magna International Inc"
+      },
+      {
+        "symbol": "ORLY",
+        "full_name": "O'Reilly Automotive, Intc"
       },
       {
         "symbol": "LKQ",
@@ -618,6 +972,14 @@
         "full_name": "Carvana Co."
       },
       {
+        "symbol": "CWH",
+        "full_name": "Camping World Holdings Inc"
+      },
+      {
+        "symbol": "KAR",
+        "full_name": "Openlane Inc"
+      },
+      {
         "symbol": "KMX",
         "full_name": "CarMax, Inc."
       },
@@ -631,10 +993,6 @@
       }
     ],
     "Department_Stores": [
-      {
-        "symbol": "JWN",
-        "full_name": "Nordstrom, Inc."
-      },
       {
         "symbol": "KSS",
         "full_name": "Kohl's Corporation"
@@ -650,6 +1008,10 @@
         "full_name": "Crocs, Inc."
       },
       {
+        "symbol": "BIRK",
+        "full_name": "Birkenstock Holding Plc"
+      },
+      {
         "symbol": "DBI",
         "full_name": "Designer Brands Inc."
       },
@@ -658,12 +1020,24 @@
         "full_name": "Deckers Outdoor Corporation"
       },
       {
+        "symbol": "ONON",
+        "full_name": "On Holding AG"
+      },
+      {
         "symbol": "NKE",
         "full_name": "NIKE, Inc."
       },
       {
         "symbol": "SKX",
         "full_name": "Skechers U.S.A., Inc."
+      },
+      {
+        "symbol": "SHOO",
+        "full_name": "Steven Madden Ltd"
+      },
+      {
+        "symbol": "WWW",
+        "full_name": "Wolverine World Wide, Inc"
       }
     ],
     "Furnishings_Fixtures_Appliances": [
@@ -676,8 +1050,24 @@
         "full_name": "Leggett & Platt, Incorporated"
       },
       {
-        "symbol": "TPX",
-        "full_name": ""
+        "symbol": "SGI",
+        "full_name": "Somnigroup International Inc"
+      },
+      {
+        "symbol": "SCS",
+        "full_name": "Steelcase Inc"
+      },
+      {
+        "symbol": "SN",
+        "full_name": "SharkNinja Inc"
+      },
+      {
+        "symbol": "MBC",
+        "full_name": "MasterBrand Inc"
+      },
+      {
+        "symbol": "WHR",
+        "full_name": "Whirlpool Corp"
       }
     ],
     "Gambling": [
@@ -686,19 +1076,27 @@
         "full_name": "DraftKings Inc."
       },
       {
+        "symbol": "CHDC",
+        "full_name": "Churchill Downs"
+      },
+      {
         "symbol": "FLUT",
         "full_name": "Flutter Entertainment plc"
       },
       {
         "symbol": "RSI",
         "full_name": "Rush Street Interactive, Inc."
+      },
+      {
+        "symbol": "SBET",
+        "full_name": "SharpLink Gaming Inc"
+      },
+      {
+        "symbol": "BRSL",
+        "full_name": "Brightstar Lottery PLC"
       }
     ],
     "Home_Improvement_Retail": [
-      {
-        "symbol": "ARHS",
-        "full_name": "Arhaus, Inc."
-      },
       {
         "symbol": "FND",
         "full_name": "Floor & Decor Holdings, Inc."
@@ -742,8 +1140,24 @@
         "full_name": "Etsy, Inc."
       },
       {
+        "symbol": "GLBE",
+        "full_name": "Global E Online Ltd"
+      },
+      {
+        "symbol": "JMIA",
+        "full_name": "Jumia Technologies Ag ADR"
+      },
+      {
+        "symbol": "RVLV",
+        "full_name": "Revolve Group Inc"
+      },
+      {
         "symbol": "TDUP",
         "full_name": "ThredUp Inc."
+      },
+      {
+        "symbol": "VIPS",
+        "full_name": "Vipshop Holdings Ltd ADR"
       },
       {
         "symbol": "W",
@@ -754,6 +1168,18 @@
       {
         "symbol": "FUN",
         "full_name": "Six Flags Entertainment Corporation"
+      },
+      {
+        "symbol": "AS",
+        "full_name": "Amer Sports Inc"
+      },
+      {
+        "symbol": "FNKO",
+        "full_name": "Funko Inc"
+      },
+      {
+        "symbol": "HAS",
+        "full_name": "Hasbro, Inc"
       },
       {
         "symbol": "LTH",
@@ -772,8 +1198,16 @@
         "full_name": "Planet Fitness, Inc."
       },
       {
+        "symbol": "PRKS",
+        "full_name": "United Parks & Resorts Inc"
+      },
+      {
         "symbol": "PTON",
         "full_name": "Peloton Interactive, Inc."
+      },
+      {
+        "symbol": "TRON",
+        "full_name": "Tron Inc"
       },
       {
         "symbol": "YETI",
@@ -788,6 +1222,18 @@
       {
         "symbol": "MAR",
         "full_name": "Marriott International, Inc."
+      },
+      {
+        "symbol": "HTHT",
+        "full_name": "H World Group Limited ADR"
+      },
+      {
+        "symbol": "WH",
+        "full_name": "Wyndham Hotels & Resorts Inc"
+      },
+      {
+        "symbol": "H",
+        "full_name": "Hyatt Hotels Corporation"
       }
     ],
     "Luxury_Goods": [
@@ -796,26 +1242,42 @@
         "full_name": "The RealReal, Inc."
       },
       {
+        "symbol": "CPRI",
+        "full_name": "Capri Holdings Ltd"
+      },
+      {
         "symbol": "TPR",
         "full_name": "Tapestry, Inc."
       }
     ],
     "Packaging_and_Containers": [
       {
-        "symbol": "BALL",
-        "full_name": "Ball Corporation"
-      },
-      {
-        "symbol": "CCK",
-        "full_name": "Crown Holdings, Inc."
+        "symbol": "AMCR",
+        "full_name": "Amcor Plc"
       },
       {
         "symbol": "GPK",
-        "full_name": "Graphic Packaging Holding Company"
+        "full_name": "Graphic Packaging Holding Co"
+      },
+      {
+        "symbol": "SW",
+        "full_name": "Smurfit WestRock plc"
       },
       {
         "symbol": "IP",
         "full_name": "International Paper Company"
+      },
+      {
+        "symbol": "BALL",
+        "full_name": "Ball Corp"
+      },
+      {
+        "symbol": "SEE",
+        "full_name": "Sealed Air Corp"
+      },
+      {
+        "symbol": "OI",
+        "full_name": "O-I Glass Inc"
       }
     ],
     "Personal_Services": [
@@ -840,6 +1302,10 @@
       {
         "symbol": "PII",
         "full_name": "Polaris Inc."
+      },
+      {
+        "symbol": "WGO",
+        "full_name": "Winnebago Industries, Inc"
       }
     ],
     "Residential_Construction": [
@@ -862,6 +1328,22 @@
       {
         "symbol": "TOL",
         "full_name": "Toll Brothers, Inc."
+      },
+      {
+        "symbol": "TPH",
+        "full_name": "Tri Pointe Homes Inc"
+      },
+      {
+        "symbol": "MTH",
+        "full_name": "Meritage Homes Corp"
+      },
+      {
+        "symbol": "TMHC",
+        "full_name": "Taylor Morrison Home Corp"
+      },
+      {
+        "symbol": "DFH",
+        "full_name": "Dream Finders Homes Inc"
       }
     ],
     "Resorts_and_Casinos": [
@@ -870,12 +1352,24 @@
         "full_name": "Caesars Entertainment, Inc."
       },
       {
+        "symbol": "BYD",
+        "full_name": "Boyd Gaming Corp"
+      },
+      {
+        "symbol": "HGV",
+        "full_name": "Hilton Grand Vacations Inc"
+      },
+      {
         "symbol": "LVS",
         "full_name": "Las Vegas Sands Corp."
       },
       {
         "symbol": "MGM",
         "full_name": "MGM Resorts International"
+      },
+      {
+        "symbol": "MLCO",
+        "full_name": "Melco Resorts and Entertainment Ltd ADR"
       },
       {
         "symbol": "PENN",
@@ -904,6 +1398,10 @@
         "full_name": "CAVA Group, Inc."
       },
       {
+        "symbol": "CAKE",
+        "full_name": "Cheesecake Factory"
+      },
+      {
         "symbol": "CMG",
         "full_name": "Chipotle Mexican Grill, Inc."
       },
@@ -924,6 +1422,10 @@
         "full_name": "Papa John's International, Inc."
       },
       {
+        "symbol": "PTLO",
+        "full_name": "Portillos Inc"
+      },
+      {
         "symbol": "SBUX",
         "full_name": "Starbucks Corporation"
       },
@@ -936,14 +1438,18 @@
         "full_name": "The Wendy's Company"
       },
       {
+        "symbol": "QSR",
+        "full_name": "Restaurant Brands International Inc"
+      },
+      {
         "symbol": "YUM",
         "full_name": "Yum! Brands, Inc."
       }
     ],
     "Specialty_Retail": [
       {
-        "symbol": "AAP",
-        "full_name": "Advance Auto Parts, Inc."
+        "symbol": "ARHS",
+        "full_name": "Arhaus Inc."
       },
       {
         "symbol": "ASO",
@@ -986,6 +1492,10 @@
         "full_name": "Leslie's, Inc."
       },
       {
+        "symbol": "PEW",
+        "full_name": "GrabAGun Digital Holdings Inc"
+      },
+      {
         "symbol": "OLPX",
         "full_name": "Olaplex Holdings, Inc."
       },
@@ -1016,6 +1526,10 @@
         "full_name": "Carnival Corporation & plc"
       },
       {
+        "symbol": "CUK",
+        "full_name": "Carnival plc ADR"
+      },
+      {
         "symbol": "EXPE",
         "full_name": "Expedia Group, Inc."
       },
@@ -1030,18 +1544,34 @@
       {
         "symbol": "TRIP",
         "full_name": "Tripadvisor, Inc."
+      },
+      {
+        "symbol": "TCOM",
+        "full_name": "Trip.com Group Ltd ADR"
+      },
+      {
+        "symbol": "VIK",
+        "full_name": "Viking Holdings Ltd"
       }
     ]
   },
   "Consumer_Defensive": {
     "Beverages_Brewers": [
       {
+        "symbol": "ABEV",
+        "full_name": "Ambev S.A. ADR"
+      },
+      {
         "symbol": "STZ",
-        "full_name": "Constellation Brands, Inc."
+        "full_name": "Constellation Brands Inc"
       },
       {
         "symbol": "TAP",
         "full_name": "Molson Coors Beverage Company"
+      },
+      {
+        "symbol": "BUD",
+        "full_name": "Anheuser-Busch InBev SA/NV ADR"
       }
     ],
     "Beverages_Non_Alcoholic": [
@@ -1054,12 +1584,28 @@
         "full_name": "Keurig Dr Pepper Inc."
       },
       {
+        "symbol": "CCEP",
+        "full_name": "Coca-Cola Europacific Partners Plc"
+      },
+      {
         "symbol": "KO",
         "full_name": "The Coca-Cola Company"
       },
       {
         "symbol": "MNST",
         "full_name": "Monster Beverage Corporation"
+      },
+      {
+        "symbol": "SHOT",
+        "full_name": "Safety Shot Inc"
+      },
+      {
+        "symbol": "STKL",
+        "full_name": "Sunopta, Inc"
+      },
+      {
+        "symbol": "PRMB",
+        "full_name": "Primo Brands Corp"
       },
       {
         "symbol": "PEP",
@@ -1092,6 +1638,10 @@
         "full_name": "Costco Wholesale Corporation"
       },
       {
+        "symbol": "TBBB",
+        "full_name": "BBB Foods Inc"
+      },
+      {
         "symbol": "DG",
         "full_name": "Dollar General Corporation"
       },
@@ -1114,16 +1664,32 @@
     ],
     "Education_and_Training": [
       {
-        "symbol": "CHGG",
-        "full_name": "Chegg, Inc."
+        "symbol": "TAL",
+        "full_name": "TAL Education Group ADR"
+      },
+      {
+        "symbol": "LAUR",
+        "full_name": "Laureate Education Inc"
       },
       {
         "symbol": "COUR",
-        "full_name": "Coursera, Inc."
+        "full_name": "Coursera Inc"
       },
       {
-        "symbol": "LRN",
-        "full_name": "Stride, Inc."
+        "symbol": "CHGG",
+        "full_name": "Chegg Inc"
+      },
+      {
+        "symbol": "EDU",
+        "full_name": "New Oriential Education & Technology Group Inc. ADR"
+      },
+      {
+        "symbol": "PRDO",
+        "full_name": "Perdoceo Education Corporation"
+      },
+      {
+        "symbol": "UDMY",
+        "full_name": "Udemy Inc"
       }
     ],
     "Farm_Products": [
@@ -1136,12 +1702,20 @@
         "full_name": "Bunge Global SA"
       },
       {
+        "symbol": "CALM",
+        "full_name": "Cal-Maine Foods, Inc"
+      },
+      {
         "symbol": "TSN",
         "full_name": "Tyson Foods, Inc."
       },
       {
         "symbol": "VITL",
         "full_name": "Vital Farms, Inc."
+      },
+      {
+        "symbol": "DOLE",
+        "full_name": "Dole plc"
       }
     ],
     "Food_Distribution": [
@@ -1156,6 +1730,10 @@
       {
         "symbol": "USFD",
         "full_name": "US Foods Holding Corp."
+      },
+      {
+        "symbol": "UNFI",
+        "full_name": "United Natural Foods Inc"
       }
     ],
     "Grocery_Stores": [
@@ -1174,6 +1752,10 @@
       {
         "symbol": "KR",
         "full_name": "The Kroger Co."
+      },
+      {
+        "symbol": "SFM",
+        "full_name": "Sprouts Farmers Market Inc"
       }
     ],
     "Household_Personal_Products": [
@@ -1195,11 +1777,15 @@
       },
       {
         "symbol": "EL",
-        "full_name": "The Est\u00e9e Lauder Companies Inc."
+        "full_name": "The Estee Lauder Companies Inc."
       },
       {
         "symbol": "ELF",
         "full_name": "e.l.f. Beauty, Inc."
+      },
+      {
+        "symbol": "HELE",
+        "full_name": "Helen of Troy Ltd"
       },
       {
         "symbol": "HIMS",
@@ -1224,6 +1810,10 @@
       {
         "symbol": "PG",
         "full_name": "The Procter & Gamble Company"
+      },
+      {
+        "symbol": "UL",
+        "full_name": "Unilever plc ADR"
       }
     ],
     "Packaged_Foods": [
@@ -1234,6 +1824,14 @@
       {
         "symbol": "BYND",
         "full_name": "Beyond Meat, Inc."
+      },
+      {
+        "symbol": "BRBR",
+        "full_name": "Bellring Brands Inc"
+      },
+      {
+        "symbol": "BRFS",
+        "full_name": "BRF S.A. ADR"
       },
       {
         "symbol": "CAG",
@@ -1256,6 +1854,10 @@
         "full_name": "Flowers Foods, Inc."
       },
       {
+        "symbol": "FRPT",
+        "full_name": "Freshpet Inc"
+      },
+      {
         "symbol": "GIS",
         "full_name": "General Mills, Inc."
       },
@@ -1276,6 +1878,10 @@
         "full_name": "Kellanova"
       },
       {
+        "symbol": "KLG",
+        "full_name": "WK Kellogg Co"
+      },
+      {
         "symbol": "KHC",
         "full_name": "The Kraft Heinz Company"
       },
@@ -1294,6 +1900,10 @@
       {
         "symbol": "SMPL",
         "full_name": "The Simply Good Foods Company"
+      },
+      {
+        "symbol": "SJM",
+        "full_name": "J.M. Smucker Co"
       }
     ],
     "Tobacco": [
@@ -1304,6 +1914,14 @@
       {
         "symbol": "PM",
         "full_name": "Philip Morris International Inc."
+      },
+      {
+        "symbol": "BTI",
+        "full_name": "British American Tobacco Plc ADR"
+      },
+      {
+        "symbol": "RLX",
+        "full_name": "RLX Technology Inc ADR"
       }
     ]
   },
@@ -1312,6 +1930,18 @@
       {
         "symbol": "HP",
         "full_name": "Helmerich & Payne, Inc."
+      },
+      {
+        "symbol": "RIG",
+        "full_name": "Transocean Ltd"
+      },
+      {
+        "symbol": "BORR",
+        "full_name": "Borr Drilling Ltd"
+      },
+      {
+        "symbol": "SDRL",
+        "full_name": "Seadrill Ltd"
       },
       {
         "symbol": "NE",
@@ -1340,6 +1970,10 @@
         "full_name": "Berry Corporation"
       },
       {
+        "symbol": "BSM",
+        "full_name": "Black Stone Minerals L.P"
+      },
+      {
         "symbol": "CIVI",
         "full_name": "Civitas Resources, Inc."
       },
@@ -1366,6 +2000,10 @@
       {
         "symbol": "EOG",
         "full_name": "EOG Resources, Inc."
+      },
+      {
+        "symbol": "EGY",
+        "full_name": "VAALCO Energy, Inc"
       },
       {
         "symbol": "EQT",
@@ -1436,8 +2074,16 @@
         "full_name": "SM Energy Company"
       },
       {
+        "symbol": "STR",
+        "full_name": "Sitio Royalties Corp"
+      },
+      {
         "symbol": "TALO",
         "full_name": "Talos Energy Inc."
+      },
+      {
+        "symbol": "VIST",
+        "full_name": "Visa Energy S.A.B. de C.V ADR"
       },
       {
         "symbol": "WTI",
@@ -1498,26 +2144,82 @@
         "full_name": "Schlumberger Limited"
       },
       {
+        "symbol": "TS",
+        "full_name": "Tenaris S.A. ADR"
+      },
+      {
         "symbol": "TTI",
         "full_name": "TETRA Technologies, Inc."
       },
       {
         "symbol": "XPRO",
         "full_name": "Expro Group Holdings N.V."
+      },
+      {
+        "symbol": "WTTR",
+        "full_name": "Select Water Solutions Inc"
+      },
+      {
+        "symbol": "WFRD",
+        "full_name": "Weatherford International plc"
+      },
+      {
+        "symbol": "MRC",
+        "full_name": "MRC Global Inc"
+      },
+      {
+        "symbol": "SEI",
+        "full_name": "Solaris Energy Infrastructure Inc"
       }
     ],
     "Oil_and_Gas_Integrated": [
-      {
-        "symbol": "CRGY",
-        "full_name": "Crescent Energy Company"
-      },
       {
         "symbol": "CVX",
         "full_name": "Chevron Corporation"
       },
       {
+        "symbol": "CVE",
+        "full_name": "Cenovus Energy Inc"
+      },
+      {
+        "symbol": "CRGY",
+        "full_name": "Crescent Energy Co"
+      },
+      {
+        "symbol": "EQNR",
+        "full_name": "Equinor ASA ADR"
+      },
+      {
+        "symbol": "SU",
+        "full_name": "Suncor Energy, Inc"
+      },
+      {
+        "symbol": "EC",
+        "full_name": "Ecopetrol SA ADR"
+      },
+      {
+        "symbol": "BP",
+        "full_name": "BP plc ADR"
+      },
+      {
+        "symbol": "SHEL",
+        "full_name": "Shell Plc ADR"
+      },
+      {
+        "symbol": "TTE",
+        "full_name": "TotalEnergies SE ADR"
+      },
+      {
         "symbol": "XOM",
         "full_name": "Exxon Mobil Corporation"
+      },
+      {
+        "symbol": "YPF",
+        "full_name": "YPF ADR"
+      },
+      {
+        "symbol": "PBR",
+        "full_name": "Petroleo Brasileiro S.A. Petrobras ADR"
       }
     ],
     "Oil_and_Gas_Midstream": [
@@ -1526,8 +2228,8 @@
         "full_name": "Antero Midstream Corporation"
       },
       {
-        "symbol": "ENLC",
-        "full_name": ""
+        "symbol": "ENB",
+        "full_name": "Enbridge Inc"
       },
       {
         "symbol": "EPD",
@@ -1538,12 +2240,28 @@
         "full_name": "Energy Transfer LP"
       },
       {
+        "symbol": "FRO",
+        "full_name": "Frontline Plc"
+      },
+      {
+        "symbol": "HESM",
+        "full_name": "Hess Midstream LP"
+      },
+      {
         "symbol": "KMI",
         "full_name": "Kinder Morgan, Inc."
       },
       {
+        "symbol": "KNTK",
+        "full_name": "Kinetik Holdings Inc"
+      },
+      {
         "symbol": "LNG",
         "full_name": "Cheniere Energy, Inc."
+      },
+      {
+        "symbol": "NFE",
+        "full_name": "New Fortress Energy Inc"
       },
       {
         "symbol": "MPLX",
@@ -1566,12 +2284,24 @@
         "full_name": "Targa Resources Corp."
       },
       {
+        "symbol": "TRP",
+        "full_name": "TC Energy Corporation"
+      },
+      {
         "symbol": "WES",
         "full_name": "Western Midstream Partners, LP"
       },
       {
         "symbol": "WMB",
         "full_name": "The Williams Companies, Inc."
+      },
+      {
+        "symbol": "VG",
+        "full_name": "Venture Global Inc"
+      },
+      {
+        "symbol": "VNOM",
+        "full_name": "Viper Energy Inc"
       }
     ],
     "Oil_and_Gas_Refining_Marketing": [
@@ -1610,12 +2340,20 @@
       {
         "symbol": "VLO",
         "full_name": "Valero Energy Corporation"
+      },
+      {
+        "symbol": "UGP",
+        "full_name": "Ultrapar Participacoes S.A. ADR"
       }
     ],
     "Thermal_Coal": [
       {
         "symbol": "BTU",
         "full_name": "Peabody Energy Corporation"
+      },
+      {
+        "symbol": "CNR",
+        "full_name": "Core Natural Resources Inc"
       }
     ],
     "Uranium": [
@@ -1624,12 +2362,28 @@
         "full_name": "enCore Energy Corp."
       },
       {
+        "symbol": "DNN",
+        "full_name": "Denison Mines Corp"
+      },
+      {
+        "symbol": "CCJ",
+        "full_name": "Cameco Corp"
+      },
+      {
         "symbol": "LEU",
         "full_name": "Centrus Energy Corp."
       },
       {
+        "symbol": "NXE",
+        "full_name": "NexGen Energy Ltd"
+      },
+      {
         "symbol": "UEC",
-        "full_name": "Uranium Energy Corp."
+        "full_name": "Uranium Energy Corp"
+      },
+      {
+        "symbol": "UROY",
+        "full_name": "Uranium Royalty Corp"
       },
       {
         "symbol": "UUUU",
@@ -1648,6 +2402,10 @@
         "full_name": "Ares Capital Corporation"
       },
       {
+        "symbol": "BAM",
+        "full_name": "Brookfield Asset Management Ltd"
+      },
+      {
         "symbol": "BEN",
         "full_name": "Franklin Resources, Inc."
       },
@@ -1656,12 +2414,28 @@
         "full_name": "Blackstone Inc."
       },
       {
+        "symbol": "BN",
+        "full_name": "Brookfield Corporation"
+      },
+      {
+        "symbol": "BUR",
+        "full_name": "Burford Capital Limited"
+      },
+      {
         "symbol": "CG",
         "full_name": "The Carlyle Group Inc."
       },
       {
         "symbol": "CRBG",
         "full_name": "Corebridge Financial, Inc."
+      },
+      {
+        "symbol": "DBRG",
+        "full_name": "DigitalBridge Group Inc"
+      },
+      {
+        "symbol": "EQH",
+        "full_name": "Equitable Holdings Inc"
       },
       {
         "symbol": "FSK",
@@ -1684,6 +2458,10 @@
         "full_name": "Invesco Ltd."
       },
       {
+        "symbol": "JHG",
+        "full_name": "Janus Henderson Group plc"
+      },
+      {
         "symbol": "KKR",
         "full_name": "KKR & Co. Inc."
       },
@@ -1698,6 +2476,10 @@
       {
         "symbol": "OWL",
         "full_name": "Blue Owl Capital Inc."
+      },
+      {
+        "symbol": "PAX",
+        "full_name": "Patria Investments Ltd"
       },
       {
         "symbol": "PSEC",
@@ -1716,6 +2498,10 @@
         "full_name": "T. Rowe Price Group, Inc."
       },
       {
+        "symbol": "TPG",
+        "full_name": "TPG Inc"
+      },
+      {
         "symbol": "WT",
         "full_name": "WisdomTree, Inc."
       }
@@ -1726,6 +2512,14 @@
         "full_name": "Bank of America Corporation"
       },
       {
+        "symbol": "BCS",
+        "full_name": "Barclays plc ADR"
+      },
+      {
+        "symbol": "BNS",
+        "full_name": "Bank of Nova Scotia"
+      },
+      {
         "symbol": "BK",
         "full_name": "The Bank of New York Mellon Corporation"
       },
@@ -1734,12 +2528,32 @@
         "full_name": "Citigroup Inc."
       },
       {
+        "symbol": "HSBC",
+        "full_name": "HSBC Holdings plc ADR"
+      },
+      {
         "symbol": "JPM",
         "full_name": "JPMorgan Chase & Co."
       },
       {
+        "symbol": "SAN",
+        "full_name": "Banco Santander S.A. ADR"
+      },
+      {
+        "symbol": "MUFG",
+        "full_name": "Mitsubishi UFJ Financial Group, Inc. ADR"
+      },
+      {
+        "symbol": "TD",
+        "full_name": "Toronto Dominion Bank"
+      },
+      {
         "symbol": "WFC",
         "full_name": "Wells Fargo & Company"
+      },
+      {
+        "symbol": "UBS",
+        "full_name": "UBS Group AG"
       }
     ],
     "Banks_Regional": [
@@ -1752,8 +2566,16 @@
         "full_name": "Banc of California, Inc."
       },
       {
+        "symbol": "BBD",
+        "full_name": "Banco Bradesco S.A. ADR"
+      },
+      {
         "symbol": "CADE",
         "full_name": "Cadence Bank"
+      },
+      {
+        "symbol": "CBSH",
+        "full_name": "Commerce Bancshares, Inc"
       },
       {
         "symbol": "CFG",
@@ -1796,8 +2618,24 @@
         "full_name": "Huntington Bancshares Incorporated"
       },
       {
+        "symbol": "HDB",
+        "full_name": "HDFC Bank Ltd. ADR"
+      },
+      {
         "symbol": "HOMB",
         "full_name": "Home Bancshares, Inc. (Conway, AR)"
+      },
+      {
+        "symbol": "HWC",
+        "full_name": "Hancock Whitney Corp"
+      },
+      {
+        "symbol": "IBN",
+        "full_name": "ICICI Bank Ltd. ADR"
+      },
+      {
+        "symbol": "INTR",
+        "full_name": "Inter & Co Inc"
       },
       {
         "symbol": "KEY",
@@ -1808,8 +2646,20 @@
         "full_name": "LendingClub Corporation"
       },
       {
+        "symbol": "MFG",
+        "full_name": "Mizuho Financial Group, Inc. ADR"
+      },
+      {
         "symbol": "MTB",
         "full_name": "M&T Bank Corporation"
+      },
+      {
+        "symbol": "NU",
+        "full_name": "Nu Holdings Ltd"
+      },
+      {
+        "symbol": "NWG",
+        "full_name": "NatWest Group Plc ADR"
       },
       {
         "symbol": "ONB",
@@ -1852,11 +2702,23 @@
         "full_name": "Webster Financial Corporation"
       },
       {
+        "symbol": "WSBC",
+        "full_name": "Wesbanco, Inc"
+      },
+      {
         "symbol": "ZION",
         "full_name": "Zions Bancorporation, National Association"
       }
     ],
     "Capital_Markets": [
+      {
+        "symbol": "ARBK",
+        "full_name": "Argo Blockchain Plc ADR"
+      },
+      {
+        "symbol": "ANY",
+        "full_name": "Sphere 3D Corp"
+      },
       {
         "symbol": "BGC",
         "full_name": "BGC Group, Inc."
@@ -1864,6 +2726,14 @@
       {
         "symbol": "BTBT",
         "full_name": "Bit Digital, Inc."
+      },
+      {
+        "symbol": "BITF",
+        "full_name": "Bitfarms Ltd"
+      },
+      {
+        "symbol": "BTM",
+        "full_name": "Bitcoin Depot Inc"
       },
       {
         "symbol": "CIFR",
@@ -1874,8 +2744,24 @@
         "full_name": "CleanSpark, Inc."
       },
       {
+        "symbol": "CRCL",
+        "full_name": "Circle Internet Group Inc"
+      },
+      {
+        "symbol": "ETOR",
+        "full_name": "Etoro Group Ltd"
+      },
+      {
+        "symbol": "FUTU",
+        "full_name": "Futu Holdings Ltd ADR"
+      },
+      {
         "symbol": "GS",
         "full_name": "The Goldman Sachs Group, Inc."
+      },
+      {
+        "symbol": "GLXY",
+        "full_name": "Galaxy Digital Inc"
       },
       {
         "symbol": "HIVE",
@@ -1894,12 +2780,20 @@
         "full_name": "Interactive Brokers Group, Inc."
       },
       {
+        "symbol": "IREN",
+        "full_name": "IREN Ltd"
+      },
+      {
         "symbol": "JEF",
         "full_name": "Jefferies Financial Group Inc."
       },
       {
         "symbol": "MARA",
         "full_name": "MARA Holdings, Inc."
+      },
+      {
+        "symbol": "MRX",
+        "full_name": "Marex Group Plc"
       },
       {
         "symbol": "MS",
@@ -1914,8 +2808,16 @@
         "full_name": "The Charles Schwab Corporation"
       },
       {
+        "symbol": "TIGR",
+        "full_name": "UP Fintech Holding Ltd ADR"
+      },
+      {
         "symbol": "WULF",
         "full_name": "TeraWulf Inc."
+      },
+      {
+        "symbol": "XP",
+        "full_name": "XP Inc"
       }
     ],
     "Credit_Services": [
@@ -1936,8 +2838,28 @@
         "full_name": "Discover Financial Services"
       },
       {
+        "symbol": "GDOT",
+        "full_name": "Green Dot Corp"
+      },
+      {
+        "symbol": "LX",
+        "full_name": "LexinFintech Holdings Ltd ADR"
+      },
+      {
+        "symbol": "LPRO",
+        "full_name": "Open Lending Corp"
+      },
+      {
+        "symbol": "NAVI",
+        "full_name": "Navient Corp"
+      },
+      {
         "symbol": "MA",
         "full_name": "Mastercard Incorporated"
+      },
+      {
+        "symbol": "OMF",
+        "full_name": "OneMain Holdings Inc"
       },
       {
         "symbol": "PYPL",
@@ -1956,12 +2878,20 @@
         "full_name": "Synchrony Financial"
       },
       {
+        "symbol": "FINV",
+        "full_name": "FinVolution Group ADR"
+      },
+      {
         "symbol": "UPST",
         "full_name": "Upstart Holdings, Inc."
       },
       {
         "symbol": "V",
         "full_name": "Visa Inc."
+      },
+      {
+        "symbol": "QFIN",
+        "full_name": "Qifu Technology Inc. ADR"
       },
       {
         "symbol": "WU",
@@ -1976,6 +2906,14 @@
       {
         "symbol": "VOYA",
         "full_name": "Voya Financial, Inc."
+      },
+      {
+        "symbol": "HTH",
+        "full_name": "Hilltop Holdings Inc."
+      },
+      {
+        "symbol": "TREE",
+        "full_name": "LendingTree Inc"
       }
     ],
     "Financial_Data_and_Stock_Exchanges": [
@@ -1996,8 +2934,20 @@
         "full_name": "Intercontinental Exchange, Inc."
       },
       {
+        "symbol": "CBOE",
+        "full_name": "Cboe Global Markets Inc"
+      },
+      {
         "symbol": "NDAQ",
         "full_name": "Nasdaq, Inc."
+      },
+      {
+        "symbol": "MCO",
+        "full_name": "Moody's Corp"
+      },
+      {
+        "symbol": "MSCI",
+        "full_name": "MSCI Inc"
       },
       {
         "symbol": "SPGI",
@@ -2014,8 +2964,16 @@
         "full_name": "Arthur J. Gallagher & Co."
       },
       {
+        "symbol": "AON",
+        "full_name": "AON plc"
+      },
+      {
         "symbol": "BRO",
         "full_name": "Brown & Brown, Inc."
+      },
+      {
+        "symbol": "BWIN",
+        "full_name": "The Baldwin Insurance Group Inc"
       },
       {
         "symbol": "MMC",
@@ -2032,14 +2990,26 @@
         "full_name": "American International Group, Inc."
       },
       {
-        "symbol": "EQH",
-        "full_name": "Equitable Holdings, Inc."
+        "symbol": "AEG",
+        "full_name": "Aegon Ltd"
+      },
+      {
+        "symbol": "ACGL",
+        "full_name": "Arch Capital Group Ltd"
+      },
+      {
+        "symbol": "SLF",
+        "full_name": "Sun Life Financial Inc"
       }
     ],
     "Insurance_Life": [
       {
         "symbol": "AFL",
         "full_name": "Aflac Incorporated"
+      },
+      {
+        "symbol": "BHF",
+        "full_name": "Brighthouse Financial Inc"
       },
       {
         "symbol": "GNW",
@@ -2052,6 +3022,10 @@
       {
         "symbol": "MET",
         "full_name": "MetLife, Inc."
+      },
+      {
+        "symbol": "MFC",
+        "full_name": "Manulife Financial Corp"
       },
       {
         "symbol": "PRU",
@@ -2068,8 +3042,24 @@
         "full_name": "The Allstate Corporation"
       },
       {
+        "symbol": "CB",
+        "full_name": "Chubb Limited"
+      },
+      {
+        "symbol": "CINF",
+        "full_name": "Cincinnati Financial Corp"
+      },
+      {
+        "symbol": "CNA",
+        "full_name": "CNA Financial Corp"
+      },
+      {
         "symbol": "HIG",
         "full_name": "The Hartford Insurance Group, Inc."
+      },
+      {
+        "symbol": "L",
+        "full_name": "Loews Corp"
       },
       {
         "symbol": "LMND",
@@ -2078,6 +3068,14 @@
       {
         "symbol": "ORI",
         "full_name": "Old Republic International Corporation"
+      },
+      {
+        "symbol": "RLI",
+        "full_name": "RLI Corp"
+      },
+      {
+        "symbol": "ROOT",
+        "full_name": "Root Inc"
       },
       {
         "symbol": "PGR",
@@ -2098,12 +3096,24 @@
         "full_name": "Fidelity National Financial, Inc."
       },
       {
+        "symbol": "FAF",
+        "full_name": "First American Financial Corp"
+      },
+      {
+        "symbol": "AMBC",
+        "full_name": "AMBAC Financial Group Inc"
+      },
+      {
         "symbol": "MTG",
         "full_name": "MGIC Investment Corporation"
       },
       {
         "symbol": "RDN",
         "full_name": "Radian Group Inc."
+      },
+      {
+        "symbol": "RYAN",
+        "full_name": "Ryan Specialty Holdings Inc"
       }
     ],
     "Mortgage_Finance": [
@@ -2118,6 +3128,10 @@
       {
         "symbol": "UWMC",
         "full_name": "UWM Holdings Corporation"
+      },
+      {
+        "symbol": "COOP",
+        "full_name": "Mr. Cooper Group Inc"
       }
     ]
   },
@@ -2126,6 +3140,14 @@
       {
         "symbol": "ABSI",
         "full_name": "Absci Corporation"
+      },
+      {
+        "symbol": "ATAI",
+        "full_name": "Atai Life Sciences N.V"
+      },
+      {
+        "symbol": "ABCL",
+        "full_name": "AbCellera Biologics"
       },
       {
         "symbol": "ACAD",
@@ -2168,6 +3190,10 @@
         "full_name": "Applied Therapeutics, Inc."
       },
       {
+        "symbol": "AUPH",
+        "full_name": "Aurinia Pharmaceuticals Inc"
+      },
+      {
         "symbol": "ARDX",
         "full_name": "Ardelyx, Inc."
       },
@@ -2196,6 +3222,10 @@
         "full_name": "BioMarin Pharmaceutical Inc."
       },
       {
+        "symbol": "CAPR",
+        "full_name": "Capricorn Therapeutics Inc"
+      },
+      {
         "symbol": "CCCC",
         "full_name": "C4 Therapeutics, Inc."
       },
@@ -2206,6 +3236,10 @@
       {
         "symbol": "CLRB",
         "full_name": "Cellectar Biosciences, Inc."
+      },
+      {
+        "symbol": "CLSD",
+        "full_name": "Clearside Biomedical Inc"
       },
       {
         "symbol": "COGT",
@@ -2220,8 +3254,16 @@
         "full_name": "CorMedix Inc."
       },
       {
+        "symbol": "CRSP",
+        "full_name": "CRISPR Therapeutics AG"
+      },
+      {
         "symbol": "CYTK",
         "full_name": "Cytokinetics, Incorporated"
+      },
+      {
+        "symbol": "CTNM",
+        "full_name": "Contineum Therapeutics Inc"
       },
       {
         "symbol": "DNA",
@@ -2268,6 +3310,14 @@
         "full_name": "Geron Corporation"
       },
       {
+        "symbol": "GOSS",
+        "full_name": "Gossamer Bio Inc"
+      },
+      {
+        "symbol": "GBIO",
+        "full_name": "Generation Bio Co"
+      },
+      {
         "symbol": "HRTX",
         "full_name": "Heron Therapeutics, Inc."
       },
@@ -2286,6 +3336,10 @@
       {
         "symbol": "INSM",
         "full_name": "Insmed Incorporated"
+      },
+      {
+        "symbol": "INMB",
+        "full_name": "INmune Bio Inc"
       },
       {
         "symbol": "IONS",
@@ -2316,6 +3370,10 @@
         "full_name": "Lexicon Pharmaceuticals, Inc."
       },
       {
+        "symbol": "MEIP",
+        "full_name": "MEI Pharma Inc"
+      },
+      {
         "symbol": "MCRB",
         "full_name": "Seres Therapeutics, Inc."
       },
@@ -2326,6 +3384,10 @@
       {
         "symbol": "MRNA",
         "full_name": "Moderna, Inc."
+      },
+      {
+        "symbol": "MREO",
+        "full_name": "Mereo Biopharma Group Plc ADR"
       },
       {
         "symbol": "MRSN",
@@ -2356,8 +3418,32 @@
         "full_name": "Ocugen, Inc."
       },
       {
+        "symbol": "OCUL",
+        "full_name": "Ocular Therapeutix Inc"
+      },
+      {
+        "symbol": "OVID",
+        "full_name": "Ovid Therapeutics Inc"
+      },
+      {
         "symbol": "PGEN",
         "full_name": "Precigen, Inc."
+      },
+      {
+        "symbol": "PRME",
+        "full_name": "Prime Medicine Inc"
+      },
+      {
+        "symbol": "PROK",
+        "full_name": "ProKidney Corp"
+      },
+      {
+        "symbol": "RARE",
+        "full_name": "Ultragenyx Pharmaceutical Inc"
+      },
+      {
+        "symbol": "REPL",
+        "full_name": "Replimune Group Inc"
       },
       {
         "symbol": "RCKT",
@@ -2380,12 +3466,12 @@
         "full_name": "Revolution Medicines, Inc."
       },
       {
-        "symbol": "RVNC",
-        "full_name": ""
-      },
-      {
         "symbol": "RVPH",
         "full_name": "Reviva Pharmaceuticals Holdings, Inc."
+      },
+      {
+        "symbol": "ROIV",
+        "full_name": "Roivant Sciences Ltd"
       },
       {
         "symbol": "RXRX",
@@ -2408,8 +3494,16 @@
         "full_name": "Sangamo Therapeutics, Inc."
       },
       {
+        "symbol": "SRPT",
+        "full_name": "Sarepta Therapeutics Inc"
+      },
+      {
         "symbol": "SLS",
         "full_name": "SELLAS Life Sciences Group, Inc."
+      },
+      {
+        "symbol": "SLDB",
+        "full_name": "Solid Biosciences Inc"
       },
       {
         "symbol": "SMMT",
@@ -2418,6 +3512,10 @@
       {
         "symbol": "SNDX",
         "full_name": "Syndax Pharmaceuticals, Inc."
+      },
+      {
+        "symbol": "SRRK",
+        "full_name": "Scholar Rock Holding Corp"
       },
       {
         "symbol": "SVRA",
@@ -2460,8 +3558,16 @@
         "full_name": "Verve Therapeutics, Inc."
       },
       {
+        "symbol": "VRNA",
+        "full_name": "Verona Pharma Plc ADR"
+      },
+      {
         "symbol": "VIR",
         "full_name": "Vir Biotechnology, Inc."
+      },
+      {
+        "symbol": "VOR",
+        "full_name": "Vor Biopharma Inc"
       },
       {
         "symbol": "VKTX",
@@ -2472,8 +3578,16 @@
         "full_name": "Vertex Pharmaceuticals Incorporated"
       },
       {
+        "symbol": "VSTM",
+        "full_name": "Verastem Inc"
+      },
+      {
         "symbol": "VXRT",
         "full_name": "Vaxart, Inc."
+      },
+      {
+        "symbol": "WVE",
+        "full_name": "Wave Life Sciences Ltd"
       },
       {
         "symbol": "XERS",
@@ -2482,6 +3596,10 @@
       {
         "symbol": "XFOR",
         "full_name": "X4 Pharmaceuticals, Inc."
+      },
+      {
+        "symbol": "ZURA",
+        "full_name": "Zura Bio Ltd"
       },
       {
         "symbol": "ZNTL",
@@ -2498,12 +3616,20 @@
         "full_name": "Danaher Corporation"
       },
       {
+        "symbol": "DGX",
+        "full_name": "Quest Diagnostics, Inc"
+      },
+      {
         "symbol": "EXAS",
         "full_name": "Exact Sciences Corporation"
       },
       {
         "symbol": "GH",
         "full_name": "Guardant Health, Inc."
+      },
+      {
+        "symbol": "ICLR",
+        "full_name": "Icon Plc"
       },
       {
         "symbol": "ILMN",
@@ -2518,6 +3644,14 @@
         "full_name": "Neogen Corporation"
       },
       {
+        "symbol": "NEO",
+        "full_name": "Neogenomics Inc"
+      },
+      {
+        "symbol": "NTRA",
+        "full_name": "Natera Inc"
+      },
+      {
         "symbol": "OPK",
         "full_name": "OPKO Health, Inc."
       },
@@ -2526,14 +3660,38 @@
         "full_name": "Personalis, Inc."
       },
       {
+        "symbol": "RDNT",
+        "full_name": "Radnet Inc"
+      },
+      {
+        "symbol": "RVTY",
+        "full_name": "Revvity Inc"
+      },
+      {
+        "symbol": "SHC",
+        "full_name": "Sotera Health Co"
+      },
+      {
+        "symbol": "QGEN",
+        "full_name": "Qiagen NV"
+      },
+      {
         "symbol": "TMO",
         "full_name": "Thermo Fisher Scientific Inc."
+      },
+      {
+        "symbol": "VCYT",
+        "full_name": "Veracyte Inc"
       }
     ],
     "Drug_Manufacturers_General": [
       {
         "symbol": "ABBV",
         "full_name": "AbbVie Inc."
+      },
+      {
+        "symbol": "AZN",
+        "full_name": "Astrazeneca plc ADR"
       },
       {
         "symbol": "AMGN",
@@ -2552,8 +3710,24 @@
         "full_name": "Gilead Sciences, Inc."
       },
       {
+        "symbol": "GRFS",
+        "full_name": "Grifols SA ADR"
+      },
+      {
+        "symbol": "GSK",
+        "full_name": "GSK Plc ADR"
+      },
+      {
         "symbol": "JNJ",
         "full_name": "Johnson & Johnson"
+      },
+      {
+        "symbol": "NVO",
+        "full_name": "Novo Nordisk ADR"
+      },
+      {
+        "symbol": "NVS",
+        "full_name": "Novartis AG ADR"
       },
       {
         "symbol": "LLY",
@@ -2574,6 +3748,10 @@
       {
         "symbol": "SCLX",
         "full_name": "Scilex Holding Company"
+      },
+      {
+        "symbol": "SNY",
+        "full_name": "Sanofi ADR"
       }
     ],
     "Drug_Manufacturers_Specialty_and_Generic": [
@@ -2594,6 +3772,14 @@
         "full_name": "Cumberland Pharmaceuticals Inc."
       },
       {
+        "symbol": "CRON",
+        "full_name": "Cronos Group Inc"
+      },
+      {
+        "symbol": "CGC",
+        "full_name": "Canopy Growth Corporation"
+      },
+      {
         "symbol": "DVAX",
         "full_name": "Dynavax Technologies Corporation"
       },
@@ -2610,6 +3796,10 @@
         "full_name": "Esperion Therapeutics, Inc."
       },
       {
+        "symbol": "HLN",
+        "full_name": "Haleon plc ADR"
+      },
+      {
         "symbol": "INDV",
         "full_name": "Indivior PLC"
       },
@@ -2618,8 +3808,16 @@
         "full_name": "Ironwood Pharmaceuticals, Inc."
       },
       {
-        "symbol": "ITCI",
-        "full_name": ""
+        "symbol": "TAK",
+        "full_name": "Takeda Pharmaceutical Co ADR"
+      },
+      {
+        "symbol": "TLRY",
+        "full_name": "Tilray Brands Inc"
+      },
+      {
+        "symbol": "TEVA",
+        "full_name": "Teva-Pharmaceutical Industries Ltd. ADR"
       },
       {
         "symbol": "LNTH",
@@ -2664,6 +3862,10 @@
         "full_name": "Elevance Health, Inc."
       },
       {
+        "symbol": "MOH",
+        "full_name": "Molina Healthcare Inc"
+      },
+      {
         "symbol": "HUM",
         "full_name": "Humana Inc."
       },
@@ -2706,6 +3908,18 @@
         "full_name": "Progyny, Inc."
       },
       {
+        "symbol": "PRVA",
+        "full_name": "Privia Health Group Inc"
+      },
+      {
+        "symbol": "PINC",
+        "full_name": "Premier Inc"
+      },
+      {
+        "symbol": "SLP",
+        "full_name": "Simulations Plus Inc"
+      },
+      {
         "symbol": "TALK",
         "full_name": "Talkspace, Inc."
       },
@@ -2733,7 +3947,7 @@
       },
       {
         "symbol": "AGL",
-        "full_name": "agilon health, inc."
+        "full_name": "Agilon Health, Inc."
       },
       {
         "symbol": "BKD",
@@ -2744,8 +3958,16 @@
         "full_name": "Community Health Systems, Inc."
       },
       {
+        "symbol": "CMPS",
+        "full_name": "Compass Pathways Plc ADR"
+      },
+      {
         "symbol": "HCA",
         "full_name": "HCA Healthcare, Inc."
+      },
+      {
+        "symbol": "LFST",
+        "full_name": "LifeStance Health Group Inc"
       },
       {
         "symbol": "OPCH",
@@ -2826,12 +4048,20 @@
         "full_name": "Standard BioTools Inc."
       },
       {
-        "symbol": "NARI",
-        "full_name": ""
+        "symbol": "MDT",
+        "full_name": "Medtronic Plc"
+      },
+      {
+        "symbol": "NNOX",
+        "full_name": "Nano X Imaging Ltd"
       },
       {
         "symbol": "OM",
         "full_name": "Outset Medical, Inc."
+      },
+      {
+        "symbol": "PRCT",
+        "full_name": "Procept BioRobotics Corp"
       },
       {
         "symbol": "PACB",
@@ -2840,6 +4070,10 @@
       {
         "symbol": "QSI",
         "full_name": "Quantum-Si incorporated"
+      },
+      {
+        "symbol": "STE",
+        "full_name": "Steris Plc"
       },
       {
         "symbol": "SENS",
@@ -2856,6 +4090,10 @@
       {
         "symbol": "TNDM",
         "full_name": "Tandem Diabetes Care, Inc."
+      },
+      {
+        "symbol": "QDEL",
+        "full_name": "QuidelOrtho Corporation"
       },
       {
         "symbol": "XAIR",
@@ -2880,14 +4118,22 @@
         "full_name": "Henry Schein, Inc."
       },
       {
-        "symbol": "PDCO",
-        "full_name": "Patterson Companies, Inc."
+        "symbol": "OMI",
+        "full_name": "Owens & Minor, Inc."
+      },
+      {
+        "symbol": "MCK",
+        "full_name": "Mckesson Corporation"
       }
     ],
     "Medical_Instruments_and_Supplies": [
       {
         "symbol": "AVTR",
         "full_name": "Avantor, Inc."
+      },
+      {
+        "symbol": "ALC",
+        "full_name": "Alcon Inc"
       },
       {
         "symbol": "BAX",
@@ -2906,6 +4152,10 @@
         "full_name": "Hologic, Inc."
       },
       {
+        "symbol": "HBIO",
+        "full_name": "Harvard Bioscience Inc"
+      },
+      {
         "symbol": "ISRG",
         "full_name": "Intuitive Surgical, Inc."
       },
@@ -2914,12 +4164,20 @@
         "full_name": "Microbot Medical Inc."
       },
       {
+        "symbol": "OSUR",
+        "full_name": "Orasure Technologies Inc"
+      },
+      {
         "symbol": "NVST",
         "full_name": "Envista Holdings Corporation"
       },
       {
         "symbol": "WRBY",
         "full_name": "Warby Parker Inc."
+      },
+      {
+        "symbol": "WST",
+        "full_name": "West Pharmaceutical Services, Inc"
       },
       {
         "symbol": "XRAY",
@@ -2942,6 +4200,18 @@
       {
         "symbol": "BA",
         "full_name": "The Boeing Company"
+      },
+      {
+        "symbol": "DRS",
+        "full_name": "Leonardo DRS Inc"
+      },
+      {
+        "symbol": "EVTL",
+        "full_name": "Vertical Aerospace Ltd"
+      },
+      {
+        "symbol": "ERJ",
+        "full_name": "Embraer S.A. ADR"
       },
       {
         "symbol": "GD",
@@ -3014,10 +4284,6 @@
         "full_name": "Alaska Air Group, Inc."
       },
       {
-        "symbol": "ATSG",
-        "full_name": ""
-      },
-      {
         "symbol": "DAL",
         "full_name": "Delta Air Lines, Inc."
       },
@@ -3058,8 +4324,16 @@
         "full_name": "Aspen Aerogels, Inc."
       },
       {
+        "symbol": "AAON",
+        "full_name": "AAON Inc"
+      },
+      {
         "symbol": "AZEK",
         "full_name": "The AZEK Company Inc."
+      },
+      {
+        "symbol": "ARLO",
+        "full_name": "Arlo Technologies Inc"
       },
       {
         "symbol": "BLDR",
@@ -3072,6 +4346,10 @@
       {
         "symbol": "FBIN",
         "full_name": "Fortune Brands Innovations, Inc."
+      },
+      {
+        "symbol": "JCI",
+        "full_name": "Johnson Controls international plc"
       },
       {
         "symbol": "JBI",
@@ -3102,12 +4380,20 @@
         "full_name": "Honeywell International Inc."
       },
       {
+        "symbol": "DLX",
+        "full_name": "Deluxe Corp"
+      },
+      {
         "symbol": "MDU",
         "full_name": "MDU Resources Group, Inc."
       },
       {
         "symbol": "MMM",
         "full_name": "3M Company"
+      },
+      {
+        "symbol": "CODI",
+        "full_name": "Compass Diversified Holdings"
       }
     ],
     "Consulting_Services": [
@@ -3118,6 +4404,10 @@
       {
         "symbol": "EFX",
         "full_name": "Equifax Inc."
+      },
+      {
+        "symbol": "VRSK",
+        "full_name": "Verisk Analytics Inc"
       }
     ],
     "Electrical_Equipment_and_Parts": [
@@ -3142,12 +4432,16 @@
         "full_name": "Eos Energy Enterprises, Inc."
       },
       {
+        "symbol": "ENR",
+        "full_name": "Energizer Holdings Inc"
+      },
+      {
         "symbol": "FCEL",
         "full_name": "FuelCell Energy, Inc."
       },
       {
-        "symbol": "FREY",
-        "full_name": ""
+        "symbol": "TGEN",
+        "full_name": "Tecogen Inc"
       },
       {
         "symbol": "HAYW",
@@ -3158,12 +4452,20 @@
         "full_name": "Lightbridge Corporation"
       },
       {
-        "symbol": "MVST",
-        "full_name": "Microvast Holdings, Inc."
+        "symbol": "NVX",
+        "full_name": "Novonix Limited ADR"
+      },
+      {
+        "symbol": "NVT",
+        "full_name": "nVent Electric plc"
       },
       {
         "symbol": "PLUG",
         "full_name": "Plug Power Inc."
+      },
+      {
+        "symbol": "TE",
+        "full_name": "T1 Energy Inc"
       },
       {
         "symbol": "VRT",
@@ -3178,6 +4480,18 @@
       {
         "symbol": "BLNK",
         "full_name": "Blink Charging Co."
+      },
+      {
+        "symbol": "ACM",
+        "full_name": "AECOM"
+      },
+      {
+        "symbol": "AMRC",
+        "full_name": "Ameresco Inc"
+      },
+      {
+        "symbol": "PRIM",
+        "full_name": "Primoris Services Corp"
       },
       {
         "symbol": "FLR",
@@ -3206,12 +4520,20 @@
         "full_name": "Deere & Company"
       },
       {
-        "symbol": "NKLA",
-        "full_name": ""
+        "symbol": "CNH",
+        "full_name": "CNH Industrial NV"
       },
       {
         "symbol": "PCAR",
         "full_name": "PACCAR Inc"
+      },
+      {
+        "symbol": "BLBD",
+        "full_name": "Blue Bird Corp"
+      },
+      {
+        "symbol": "WNC",
+        "full_name": "Wabash National Corp"
       }
     ],
     "Industrial_Distribution": [
@@ -3220,8 +4542,16 @@
         "full_name": "Core & Main, Inc."
       },
       {
+        "symbol": "DNOW",
+        "full_name": "Dnow Inc"
+      },
+      {
         "symbol": "FAST",
         "full_name": "Fastenal Company"
+      },
+      {
+        "symbol": "REZI",
+        "full_name": "Resideo Technologies Inc"
       },
       {
         "symbol": "FERG",
@@ -3252,12 +4582,20 @@
         "full_name": "GXO Logistics, Inc."
       },
       {
+        "symbol": "JBHT",
+        "full_name": "J.B. Hunt Transport Services"
+      },
+      {
         "symbol": "PBI",
         "full_name": "Pitney Bowes Inc."
       },
       {
         "symbol": "UPS",
         "full_name": "United Parcel Service, Inc."
+      },
+      {
+        "symbol": "ZTO",
+        "full_name": "ZTO Express Inc ADR"
       }
     ],
     "Marine_Shipping": [
@@ -3266,8 +4604,20 @@
         "full_name": "Kirby Corporation"
       },
       {
+        "symbol": "GOGL",
+        "full_name": "Golden Ocean Group Limited"
+      },
+      {
+        "symbol": "SBLK",
+        "full_name": "Star Bulk Carriers Corp"
+      },
+      {
         "symbol": "GNK",
         "full_name": "Genco Shipping & Trading Limited"
+      },
+      {
+        "symbol": "ZIM",
+        "full_name": "ZIM Integrated Sipping Services Ltd"
       }
     ],
     "Metal_Fabrication": [
@@ -3296,6 +4646,14 @@
       {
         "symbol": "VLTO",
         "full_name": "Veralto Corporation"
+      },
+      {
+        "symbol": "ZWS",
+        "full_name": "Zurn Elkay Water Solutions Corp"
+      },
+      {
+        "symbol": "FSS",
+        "full_name": "Federal Signal Corp"
       }
     ],
     "Railroads": [
@@ -3312,6 +4670,18 @@
         "full_name": "Union Pacific Corporation"
       },
       {
+        "symbol": "CNI",
+        "full_name": "Canadian National Railway Co"
+      },
+      {
+        "symbol": "CP",
+        "full_name": "Canadian Pacific Kansas City Limited"
+      },
+      {
+        "symbol": "GBX",
+        "full_name": "Greenbriar Cos., Inc"
+      },
+      {
         "symbol": "WAB",
         "full_name": "Westinghouse Air Brake Technologies Corporation"
       }
@@ -3320,6 +4690,14 @@
       {
         "symbol": "FTAI",
         "full_name": "FTAI Aviation Ltd."
+      },
+      {
+        "symbol": "AER",
+        "full_name": "Aercap Holdings N.V"
+      },
+      {
+        "symbol": "CTOS",
+        "full_name": "Custom Truck One Source Inc"
       },
       {
         "symbol": "HTZ",
@@ -3344,18 +4722,26 @@
         "full_name": "CoreCivic, Inc."
       },
       {
+        "symbol": "ALLE",
+        "full_name": "Allegion plc"
+      },
+      {
         "symbol": "EVLV",
-        "full_name": "Evolv Technologies Holdings, Inc."
+        "full_name": "Evolv Technologies Holdings Inc"
       },
       {
         "symbol": "GEO",
-        "full_name": "The GEO Group, Inc."
+        "full_name": "The GEO Group, Inc"
       }
     ],
     "Specialty_Business_Services": [
       {
         "symbol": "AMTM",
         "full_name": "Amentum Holdings, Inc."
+      },
+      {
+        "symbol": "BKSY",
+        "full_name": "BlackSky Technology Inc"
       },
       {
         "symbol": "ARMK",
@@ -3366,12 +4752,24 @@
         "full_name": "Copart, Inc."
       },
       {
+        "symbol": "FA",
+        "full_name": "First Advantage Corp"
+      },
+      {
+        "symbol": "RBA",
+        "full_name": "RB Global Inc"
+      },
+      {
         "symbol": "CTAS",
         "full_name": "Cintas Corporation"
       },
       {
         "symbol": "KODK",
         "full_name": "Eastman Kodak Company"
+      },
+      {
+        "symbol": "TRI",
+        "full_name": "Thomas-Reuters Corp"
       },
       {
         "symbol": "LZ",
@@ -3396,8 +4794,28 @@
         "full_name": "Babcock & Wilcox Enterprises, Inc."
       },
       {
+        "symbol": "BLDP",
+        "full_name": "Ballard Power Systems Inc"
+      },
+      {
+        "symbol": "DOV",
+        "full_name": "Dover Corp"
+      },
+      {
         "symbol": "EMR",
         "full_name": "Emerson Electric Co."
+      },
+      {
+        "symbol": "ETN",
+        "full_name": "Eaton Corporation plc"
+      },
+      {
+        "symbol": "FLS",
+        "full_name": "Flowserve Corp"
+      },
+      {
+        "symbol": "GEV",
+        "full_name": "GE Vernova Inc"
       },
       {
         "symbol": "GTES",
@@ -3420,12 +4838,20 @@
         "full_name": "NANO Nuclear Energy Inc."
       },
       {
+        "symbol": "NPWR",
+        "full_name": "Net Power Inc"
+      },
+      {
         "symbol": "OPTT",
         "full_name": "Ocean Power Technologies, Inc."
       },
       {
         "symbol": "OTIS",
         "full_name": "Otis Worldwide Corporation"
+      },
+      {
+        "symbol": "PNR",
+        "full_name": "Pentair plc"
       },
       {
         "symbol": "SERV",
@@ -3450,8 +4876,12 @@
         "full_name": "Robert Half Inc."
       },
       {
-        "symbol": "ZIP",
-        "full_name": "ZipRecruiter, Inc."
+        "symbol": "MAN",
+        "full_name": "ManpowerGroup"
+      },
+      {
+        "symbol": "KFY",
+        "full_name": "Korn Ferry"
       }
     ],
     "Tools_and_Accessories": [
@@ -3480,6 +4910,22 @@
       {
         "symbol": "XPO",
         "full_name": "XPO, Inc."
+      },
+      {
+        "symbol": "RXO",
+        "full_name": "RXO Inc"
+      },
+      {
+        "symbol": "SAIA",
+        "full_name": "Saia Inc"
+      },
+      {
+        "symbol": "SNDR",
+        "full_name": "Schneider National Inc"
+      },
+      {
+        "symbol": "WERN",
+        "full_name": "Werner Enterprises, Inc"
       }
     ],
     "Waste_Management": [
@@ -3488,8 +4934,16 @@
         "full_name": "LanzaTech Global, Inc."
       },
       {
+        "symbol": "GFL",
+        "full_name": "GFL Environment Inc"
+      },
+      {
         "symbol": "RSG",
         "full_name": "Republic Services, Inc."
+      },
+      {
+        "symbol": "WCN",
+        "full_name": "Waste Connections Inc"
       },
       {
         "symbol": "WM",
@@ -3500,8 +4954,12 @@
   "Real_Estate": {
     "Real_Estate_Development": [
       {
-        "symbol": "FPH",
-        "full_name": "Five Point Holdings, LLC"
+        "symbol": "CCS",
+        "full_name": "Century Communities Inc"
+      },
+      {
+        "symbol": "FOR",
+        "full_name": "Forestar Group Inc"
       }
     ],
     "Real_Estate_Diversified": [
@@ -3511,6 +4969,10 @@
       }
     ],
     "Real_Estate_Services": [
+      {
+        "symbol": "BEKE",
+        "full_name": "KE Holdings Inc ADR"
+      },
       {
         "symbol": "CBRE",
         "full_name": "CBRE Group, Inc."
@@ -3524,8 +4986,8 @@
         "full_name": "CoStar Group, Inc."
       },
       {
-        "symbol": "DBRG",
-        "full_name": "DigitalBridge Group, Inc."
+        "symbol": "CWK",
+        "full_name": "Cushman & Wakefield plc"
       },
       {
         "symbol": "OPEN",
@@ -3534,12 +4996,24 @@
       {
         "symbol": "RDFN",
         "full_name": "Redfin Corporation"
+      },
+      {
+        "symbol": "REAX",
+        "full_name": "The Real Brokerage Inc"
       }
     ],
     "REIT_Diversified": [
       {
+        "symbol": "BNL",
+        "full_name": "Broadstone Net Lease Inc"
+      },
+      {
+        "symbol": "ESRT",
+        "full_name": "Empire State Realty Trust Inc"
+      },
+      {
         "symbol": "GNL",
-        "full_name": "Global Net Lease, Inc."
+        "full_name": "Global Net Lease Inc"
       },
       {
         "symbol": "VICI",
@@ -3552,6 +5026,14 @@
         "full_name": "Healthpeak Properties, Inc."
       },
       {
+        "symbol": "DHC",
+        "full_name": "Diversified Healthcare Trust"
+      },
+      {
+        "symbol": "OHI",
+        "full_name": "Omega Healthcare Investors, Inc"
+      },
+      {
         "symbol": "HR",
         "full_name": "Healthcare Realty Trust Incorporated"
       },
@@ -3562,6 +5044,10 @@
       {
         "symbol": "VTR",
         "full_name": "Ventas, Inc."
+      },
+      {
+        "symbol": "SBRA",
+        "full_name": "Sabra Healthcare REIT Inc"
       },
       {
         "symbol": "WELL",
@@ -3612,8 +5098,16 @@
         "full_name": "Extra Space Storage Inc."
       },
       {
+        "symbol": "FR",
+        "full_name": "First Industrial Realty Trust, Inc"
+      },
+      {
         "symbol": "LXP",
         "full_name": "LXP Industrial Trust"
+      },
+      {
+        "symbol": "NSA",
+        "full_name": "National Storage Affiliates Trust"
       },
       {
         "symbol": "PLD",
@@ -3642,6 +5136,10 @@
         "full_name": "ARMOUR Residential REIT, Inc."
       },
       {
+        "symbol": "ARI",
+        "full_name": "Apollo Commercial Real Estate Finance Inc"
+      },
+      {
         "symbol": "BXMT",
         "full_name": "Blackstone Mortgage Trust, Inc."
       },
@@ -3658,6 +5156,10 @@
         "full_name": "Annaly Capital Management, Inc."
       },
       {
+        "symbol": "PMT",
+        "full_name": "Pennymac Mortgage Investment Trust"
+      },
+      {
         "symbol": "ORC",
         "full_name": "Orchid Island Capital, Inc."
       },
@@ -3670,14 +5172,30 @@
         "full_name": "Rithm Capital Corp."
       },
       {
+        "symbol": "TWO",
+        "full_name": "Two Harbors Investment Corp"
+      },
+      {
         "symbol": "STWD",
         "full_name": "Starwood Property Trust, Inc."
       }
     ],
     "REIT_Office": [
       {
+        "symbol": "ARE",
+        "full_name": "Alexandria Real Estate Equities Inc"
+      },
+      {
         "symbol": "BDN",
         "full_name": "Brandywine Realty Trust"
+      },
+      {
+        "symbol": "BXP",
+        "full_name": "BXP Inc"
+      },
+      {
+        "symbol": "CUZ",
+        "full_name": "Cousins Properties Inc"
       },
       {
         "symbol": "DEI",
@@ -3690,6 +5208,14 @@
       {
         "symbol": "KRC",
         "full_name": "Kilroy Realty Corporation"
+      },
+      {
+        "symbol": "PGRE",
+        "full_name": "Paramount Group Inc"
+      },
+      {
+        "symbol": "SLG",
+        "full_name": "SL Green Realty Corp"
       },
       {
         "symbol": "VNO",
@@ -3718,6 +5244,14 @@
         "full_name": "Independence Realty Trust, Inc."
       },
       {
+        "symbol": "MRP",
+        "full_name": "Millrose Properties Inc"
+      },
+      {
+        "symbol": "SUI",
+        "full_name": "Sun Communities, Inc"
+      },
+      {
         "symbol": "UDR",
         "full_name": "UDR, Inc."
       }
@@ -3730,6 +5264,10 @@
       {
         "symbol": "BRX",
         "full_name": "Brixmor Property Group Inc."
+      },
+      {
+        "symbol": "EPRT",
+        "full_name": "Essential Properties Realty Trust Inc"
       },
       {
         "symbol": "KIM",
@@ -3748,6 +5286,10 @@
         "full_name": "NNN REIT, Inc."
       },
       {
+        "symbol": "NTST",
+        "full_name": "Netstret Corp"
+      },
+      {
         "symbol": "O",
         "full_name": "Realty Income Corporation"
       },
@@ -3762,6 +5304,10 @@
       {
         "symbol": "SITC",
         "full_name": "SITE Centers Corp."
+      },
+      {
+        "symbol": "SKT",
+        "full_name": "Tanger Inc"
       },
       {
         "symbol": "SPG",
@@ -3794,6 +5340,10 @@
         "full_name": "OUTFRONT Media Inc."
       },
       {
+        "symbol": "RYN",
+        "full_name": "Rayonier Inc"
+      },
+      {
         "symbol": "UNIT",
         "full_name": "Uniti Group Inc."
       },
@@ -3810,6 +5360,10 @@
         "full_name": "Applied Optoelectronics, Inc."
       },
       {
+        "symbol": "ADTN",
+        "full_name": "ADTRAN Holdings Inc"
+      },
+      {
         "symbol": "ASTS",
         "full_name": "AST SpaceMobile, Inc."
       },
@@ -3824,6 +5378,14 @@
       {
         "symbol": "CSCO",
         "full_name": "Cisco Systems, Inc."
+      },
+      {
+        "symbol": "CMBM",
+        "full_name": "Cambium Networks Corp"
+      },
+      {
+        "symbol": "ERIC",
+        "full_name": "Telefonaktiebolaget L M Ericsson ADR"
       },
       {
         "symbol": "EXTR",
@@ -3846,12 +5408,12 @@
         "full_name": "Lumentum Holdings Inc."
       },
       {
-        "symbol": "ONDS",
-        "full_name": "Ondas Holdings Inc."
+        "symbol": "NOK",
+        "full_name": "Nokia Corp ADR"
       },
       {
-        "symbol": "SATS",
-        "full_name": "EchoStar Corporation"
+        "symbol": "ONDS",
+        "full_name": "Ondas Holdings Inc."
       },
       {
         "symbol": "VIAV",
@@ -3866,6 +5428,14 @@
       {
         "symbol": "ANET",
         "full_name": "Arista Networks Inc"
+      },
+      {
+        "symbol": "CAN",
+        "full_name": "Canaan Inc ADR"
+      },
+      {
+        "symbol": "CRCT",
+        "full_name": "Cricut Inc"
       },
       {
         "symbol": "DDD",
@@ -3888,6 +5458,14 @@
         "full_name": "NetApp, Inc."
       },
       {
+        "symbol": "NNDM",
+        "full_name": "Nano Dimension Ltd ADR"
+      },
+      {
+        "symbol": "OSS",
+        "full_name": "One Stop Systems Inc"
+      },
+      {
         "symbol": "PSTG",
         "full_name": "Pure Storage, Inc."
       },
@@ -3908,12 +5486,20 @@
         "full_name": "Rigetti Computing, Inc."
       },
       {
+        "symbol": "SNDK",
+        "full_name": "Sandisk Corp"
+      },
+      {
         "symbol": "SMCI",
         "full_name": "Super Micro Computer, Inc."
       },
       {
         "symbol": "STX",
         "full_name": "Seagate Technology Holdings plc"
+      },
+      {
+        "symbol": "UMAC",
+        "full_name": "Unusual Machines Inc"
       },
       {
         "symbol": "WDC",
@@ -3934,6 +5520,10 @@
         "full_name": "Sonos, Inc."
       },
       {
+        "symbol": "SONY",
+        "full_name": "Sony Group Corporation ADR"
+      },
+      {
         "symbol": "VUZI",
         "full_name": "Vuzix Corporation"
       }
@@ -3942,6 +5532,10 @@
       {
         "symbol": "APH",
         "full_name": "Amphenol Corporation"
+      },
+      {
+        "symbol": "CLS",
+        "full_name": "Celestica, Inc"
       },
       {
         "symbol": "FLEX",
@@ -3964,14 +5558,34 @@
         "full_name": "KULR Technology Group, Inc."
       },
       {
+        "symbol": "NEON",
+        "full_name": "Neonode Inc"
+      },
+      {
         "symbol": "OUST",
         "full_name": "Ouster, Inc."
+      },
+      {
+        "symbol": "SANM",
+        "full_name": "Sanmina Corp"
+      },
+      {
+        "symbol": "TEL",
+        "full_name": "TE Connectivity Plc"
+      },
+      {
+        "symbol": "TTMI",
+        "full_name": "TTM Technologies Inc"
       }
     ],
     "Electronics_Computer_Distribution": [
       {
         "symbol": "AVT",
         "full_name": "Avnet, Inc."
+      },
+      {
+        "symbol": "ARW",
+        "full_name": "Arrow Electornics Inc"
       }
     ],
     "Information_Technology_Services": [
@@ -3984,8 +5598,16 @@
         "full_name": "Aurora Innovation, Inc."
       },
       {
+        "symbol": "ACN",
+        "full_name": "Accenture plc"
+      },
+      {
         "symbol": "BBAI",
         "full_name": "BigBear.ai Holdings, Inc."
+      },
+      {
+        "symbol": "BTCM",
+        "full_name": "BIT Mining Ltd ADR"
       },
       {
         "symbol": "CDW",
@@ -4000,8 +5622,16 @@
         "full_name": "Cognizant Technology Solutions Corporation"
       },
       {
+        "symbol": "CLVT",
+        "full_name": "Clarivate Plc"
+      },
+      {
         "symbol": "DXC",
         "full_name": "DXC Technology Company"
+      },
+      {
+        "symbol": "EXLS",
+        "full_name": "ExlService Holdings Inc"
       },
       {
         "symbol": "FI",
@@ -4012,12 +5642,28 @@
         "full_name": "Fidelity National Information Services, Inc."
       },
       {
+        "symbol": "GDS",
+        "full_name": "GDS Holdings Limited ADR"
+      },
+      {
+        "symbol": "GLOB",
+        "full_name": "Globant S.A"
+      },
+      {
         "symbol": "IBM",
         "full_name": "International Business Machines Corporation"
       },
       {
         "symbol": "INOD",
         "full_name": "Innodata Inc."
+      },
+      {
+        "symbol": "INFY",
+        "full_name": "Infosys Ltd ADR"
+      },
+      {
+        "symbol": "IT",
+        "full_name": "Gartner, Inc"
       },
       {
         "symbol": "KD",
@@ -4032,6 +5678,18 @@
         "full_name": "FiscalNote Holdings, Inc."
       },
       {
+        "symbol": "PENG",
+        "full_name": "Penguin Solutions Inc"
+      },
+      {
+        "symbol": "PSN",
+        "full_name": "Parsons Corp"
+      },
+      {
+        "symbol": "PONY",
+        "full_name": "Pony AI Inc. ADR"
+      },
+      {
         "symbol": "TSSI",
         "full_name": "TSS, Inc."
       },
@@ -4040,15 +5698,23 @@
         "full_name": "NCR Voyix Corporation"
       },
       {
+        "symbol": "VNET",
+        "full_name": "VNET Group Inc ADR"
+      },
+      {
+        "symbol": "WIT",
+        "full_name": "Wipro Ltd. ADR"
+      },
+      {
+        "symbol": "WNS",
+        "full_name": "WNS (Holdings) Limited"
+      },
+      {
         "symbol": "XRX",
         "full_name": "Xerox Holdings Corporation"
       }
     ],
     "Scientific_and_Technical_Instruments": [
-      {
-        "symbol": "BKSY",
-        "full_name": "BlackSky Technology Inc."
-      },
       {
         "symbol": "CGNX",
         "full_name": "Cognex Corporation"
@@ -4056,6 +5722,10 @@
       {
         "symbol": "COHR",
         "full_name": "Coherent Corp."
+      },
+      {
+        "symbol": "FARO",
+        "full_name": "Faro Technologies Inc"
       },
       {
         "symbol": "FCUV",
@@ -4066,8 +5736,16 @@
         "full_name": "Fortive Corporation"
       },
       {
+        "symbol": "GRMN",
+        "full_name": "Garmin Ltd"
+      },
+      {
         "symbol": "KEYS",
         "full_name": "Keysight Technologies, Inc."
+      },
+      {
+        "symbol": "MKSI",
+        "full_name": "MKS Inc"
       },
       {
         "symbol": "MVIS",
@@ -4078,8 +5756,16 @@
         "full_name": "Sensata Technologies Holding plc"
       },
       {
+        "symbol": "TDY",
+        "full_name": "Teledyne Technologies Inc"
+      },
+      {
         "symbol": "TRMB",
         "full_name": "Trimble Inc."
+      },
+      {
+        "symbol": "VNT",
+        "full_name": "Vontier Corporation"
       }
     ],
     "Semiconductor_Equipment_and_Materials": [
@@ -4090,6 +5776,10 @@
       {
         "symbol": "AEHR",
         "full_name": "Aehr Test Systems, Inc."
+      },
+      {
+        "symbol": "ASML",
+        "full_name": "ASML Holding NV"
       },
       {
         "symbol": "AMAT",
@@ -4138,12 +5828,24 @@
         "full_name": "Advanced Micro Devices, Inc."
       },
       {
+        "symbol": "ARM",
+        "full_name": "ARM Holdings plc. ADR"
+      },
+      {
+        "symbol": "ASX",
+        "full_name": "ASE Technology Holding Co.Ltd ADR"
+      },
+      {
         "symbol": "AVGO",
         "full_name": "Broadcom Inc."
       },
       {
+        "symbol": "CRDO",
+        "full_name": "Credo Technology Group Holding Ltd"
+      },
+      {
         "symbol": "GFS",
-        "full_name": "GLOBALFOUNDRIES Inc."
+        "full_name": "GlobalFoundries Inc."
       },
       {
         "symbol": "GSIT",
@@ -4152,6 +5854,10 @@
       {
         "symbol": "INTC",
         "full_name": "Intel Corporation"
+      },
+      {
+        "symbol": "LAES",
+        "full_name": "SEALSQ Corp"
       },
       {
         "symbol": "LSCC",
@@ -4182,12 +5888,20 @@
         "full_name": "NVIDIA Corporation"
       },
       {
+        "symbol": "NXPI",
+        "full_name": "NXP Semiconductors NV"
+      },
+      {
         "symbol": "NVTS",
         "full_name": "Navitas Semiconductor Corporation"
       },
       {
         "symbol": "ON",
         "full_name": "ON Semiconductor Corporation"
+      },
+      {
+        "symbol": "POET",
+        "full_name": "POET Technologies Inc"
       },
       {
         "symbol": "QCOM",
@@ -4198,6 +5912,14 @@
         "full_name": "Qorvo, Inc."
       },
       {
+        "symbol": "RMBS",
+        "full_name": "Rambus Inc"
+      },
+      {
+        "symbol": "STM",
+        "full_name": "ST Microelectronics"
+      },
+      {
         "symbol": "SMTC",
         "full_name": "Semtech Corporation"
       },
@@ -4206,8 +5928,20 @@
         "full_name": "Skyworks Solutions, Inc."
       },
       {
+        "symbol": "SQNS",
+        "full_name": "Sequans Communications S.A ADR"
+      },
+      {
+        "symbol": "TSM",
+        "full_name": "Taiwan Semiconductor Manufacturing ADR"
+      },
+      {
         "symbol": "TXN",
         "full_name": "Texas Instruments Incorporated"
+      },
+      {
+        "symbol": "UMC",
+        "full_name": "United Micro Electronics ADR"
       },
       {
         "symbol": "VSH",
@@ -4226,6 +5960,10 @@
       {
         "symbol": "ADSK",
         "full_name": "Autodesk, Inc."
+      },
+      {
+        "symbol": "ADBE",
+        "full_name": "Adobe Inc"
       },
       {
         "symbol": "AI",
@@ -4256,6 +5994,10 @@
         "full_name": "BILL Holdings, Inc."
       },
       {
+        "symbol": "BULL",
+        "full_name": "Webull Corp"
+      },
+      {
         "symbol": "BLND",
         "full_name": "Blend Labs, Inc."
       },
@@ -4264,8 +6006,16 @@
         "full_name": "Braze, Inc."
       },
       {
+        "symbol": "BZAI",
+        "full_name": "Blaize Holdings Inc"
+      },
+      {
         "symbol": "BSY",
         "full_name": "Bentley Systems, Incorporated"
+      },
+      {
+        "symbol": "BTDR",
+        "full_name": "Bitdeer Technologies Holding Co"
       },
       {
         "symbol": "CCCS",
@@ -4290,6 +6040,10 @@
       {
         "symbol": "CXAI",
         "full_name": "CXApp Inc."
+      },
+      {
+        "symbol": "CXM",
+        "full_name": "Sprinklr Inc"
       },
       {
         "symbol": "DAY",
@@ -4328,6 +6082,22 @@
         "full_name": "Fastly, Inc."
       },
       {
+        "symbol": "GRAB",
+        "full_name": "Grab Holdings Limited"
+      },
+      {
+        "symbol": "GRND",
+        "full_name": "Grindr Inc"
+      },
+      {
+        "symbol": "GTM",
+        "full_name": "ZoomInfo Technologies"
+      },
+      {
+        "symbol": "KC",
+        "full_name": "Kingsoft Cloud Holdings Ltd ADR"
+      },
+      {
         "symbol": "INTU",
         "full_name": "Intuit Inc."
       },
@@ -4345,7 +6115,7 @@
       },
       {
         "symbol": "MSTR",
-        "full_name": "Strategy Incorporated"
+        "full_name": "Strategy"
       },
       {
         "symbol": "MTTR",
@@ -4380,6 +6150,10 @@
         "full_name": "PagerDuty, Inc."
       },
       {
+        "symbol": "PEGA",
+        "full_name": "Pegasystems Inc"
+      },
+      {
         "symbol": "PHUN",
         "full_name": "Phunware, Inc."
       },
@@ -4406,6 +6180,10 @@
       {
         "symbol": "RUM",
         "full_name": "Rumble Inc."
+      },
+      {
+        "symbol": "SHOP",
+        "full_name": "Shopify Inc"
       },
       {
         "symbol": "SMRT",
@@ -4448,8 +6226,16 @@
         "full_name": "Workday, Inc."
       },
       {
+        "symbol": "WRD",
+        "full_name": "WeRide Inc. ADR"
+      },
+      {
         "symbol": "YOU",
         "full_name": "Clear Secure, Inc."
+      },
+      {
+        "symbol": "YMM",
+        "full_name": "Full Truck Alliance Co LTD ADR"
       },
       {
         "symbol": "ZI",
@@ -4462,8 +6248,12 @@
     ],
     "Software_Infrastructure": [
       {
-        "symbol": "ADBE",
-        "full_name": "Adobe Inc."
+        "symbol": "AISP",
+        "full_name": "Airship AI Holdings Inc"
+      },
+      {
+        "symbol": "AEVA",
+        "full_name": "Aeva Technologies Inc"
       },
       {
         "symbol": "AFRM",
@@ -4474,8 +6264,28 @@
         "full_name": "Akamai Technologies, Inc."
       },
       {
+        "symbol": "ATEN",
+        "full_name": "A10 Networks Inc"
+      },
+      {
+        "symbol": "ARBE",
+        "full_name": "Arbe Robotics Ltd"
+      },
+      {
+        "symbol": "ARQQ",
+        "full_name": "Arqit Quantum Inc"
+      },
+      {
         "symbol": "AVDX",
         "full_name": "AvidXchange Holdings, Inc."
+      },
+      {
+        "symbol": "AVPT",
+        "full_name": "AvePoint Inc"
+      },
+      {
+        "symbol": "BB",
+        "full_name": "BlackBerry Ltd"
       },
       {
         "symbol": "BOX",
@@ -4492,6 +6302,22 @@
       {
         "symbol": "CRWD",
         "full_name": "CrowdStrike Holdings, Inc."
+      },
+      {
+        "symbol": "CLBT",
+        "full_name": "Cellebrite DI Ltd"
+      },
+      {
+        "symbol": "CRWV",
+        "full_name": "CoreWeave Inc"
+      },
+      {
+        "symbol": "DOCN",
+        "full_name": "DigitalOcean Holdings Inc"
+      },
+      {
+        "symbol": "DFDV",
+        "full_name": "DeFi Development Corp"
       },
       {
         "symbol": "DBX",
@@ -4534,6 +6360,10 @@
         "full_name": "Global Payments Inc."
       },
       {
+        "symbol": "GRRR",
+        "full_name": "Gorilla Technology Group Inc"
+      },
+      {
         "symbol": "GTLB",
         "full_name": "GitLab Inc."
       },
@@ -4566,6 +6396,14 @@
         "full_name": "Microsoft Corporation"
       },
       {
+        "symbol": "MLGO",
+        "full_name": "MicroAlgo Inc"
+      },
+      {
+        "symbol": "NBIS",
+        "full_name": "Nebius Group N.V"
+      },
+      {
         "symbol": "NET",
         "full_name": "Cloudflare, Inc."
       },
@@ -4588,6 +6426,10 @@
       {
         "symbol": "OS",
         "full_name": "OneStream, Inc."
+      },
+      {
+        "symbol": "PAGS",
+        "full_name": "PagSeguro Digital Ltd"
       },
       {
         "symbol": "PANW",
@@ -4626,16 +6468,36 @@
         "full_name": "Remitly Global, Inc."
       },
       {
+        "symbol": "RPD",
+        "full_name": "Rapid7 Inc"
+      },
+      {
+        "symbol": "RZLV",
+        "full_name": "Rezolve AI PLC"
+      },
+      {
         "symbol": "S",
         "full_name": "SentinelOne, Inc."
+      },
+      {
+        "symbol": "SAIL",
+        "full_name": "Sailpoint Inc"
       },
       {
         "symbol": "SABR",
         "full_name": "Sabre Corporation"
       },
       {
+        "symbol": "STNE",
+        "full_name": "StoneCo Ltd"
+      },
+      {
         "symbol": "SNPS",
-        "full_name": "Synopsys, Inc."
+        "full_name": "Synopsys"
+      },
+      {
+        "symbol": "TUYA",
+        "full_name": "Tuya Inc ADR"
       },
       {
         "symbol": "TOST",
@@ -4658,12 +6520,20 @@
         "full_name": "Varonis Systems, Inc."
       },
       {
+        "symbol": "VRNT",
+        "full_name": "Verint Systems, Inc"
+      },
+      {
         "symbol": "XYZ",
         "full_name": "Block, Inc."
       },
       {
         "symbol": "ZETA",
         "full_name": "Zeta Global Holdings Corp."
+      },
+      {
+        "symbol": "ZENA",
+        "full_name": "ZenaTech Inc"
       },
       {
         "symbol": "ZS",
@@ -4678,6 +6548,10 @@
       {
         "symbol": "ARRY",
         "full_name": "Array Technologies, Inc."
+      },
+      {
+        "symbol": "DQ",
+        "full_name": "Daqo New Energy Corp ADR"
       },
       {
         "symbol": "ENPH",
@@ -4700,6 +6574,10 @@
         "full_name": "Sunrun Inc."
       },
       {
+        "symbol": "SEDG",
+        "full_name": "Solaredge Technologies Inc"
+      },
+      {
         "symbol": "SHLS",
         "full_name": "Shoals Technologies Group, Inc."
       }
@@ -4712,14 +6590,30 @@
         "full_name": "The AES Corporation"
       },
       {
+        "symbol": "AQN",
+        "full_name": "Algonquin Power & Utilities Corp"
+      },
+      {
         "symbol": "SRE",
         "full_name": "Sempra"
+      },
+      {
+        "symbol": "CIG",
+        "full_name": "Cia Energetica DE Minas Gerais - Cemig ADR"
       }
     ],
     "Utilities_Independent_Power_Producers": [
       {
         "symbol": "NRG",
         "full_name": "NRG Energy, Inc."
+      },
+      {
+        "symbol": "TLN",
+        "full_name": "Talon Energy Corp"
+      },
+      {
+        "symbol": "TAC",
+        "full_name": "Transalta Corp"
       },
       {
         "symbol": "VST",
@@ -4730,6 +6624,10 @@
       {
         "symbol": "AEP",
         "full_name": "American Electric Power Company, Inc."
+      },
+      {
+        "symbol": "AEE",
+        "full_name": "Ameren Corp"
       },
       {
         "symbol": "CMS",
@@ -4758,6 +6656,10 @@
       {
         "symbol": "EIX",
         "full_name": "Edison International"
+      },
+      {
+        "symbol": "ENIC",
+        "full_name": "Enel Chile S.A. ADR"
       },
       {
         "symbol": "ES",
@@ -4796,6 +6698,10 @@
         "full_name": "Oklo Inc."
       },
       {
+        "symbol": "OGE",
+        "full_name": "Oge Energy Corp"
+      },
+      {
         "symbol": "PCG",
         "full_name": "PG&E Corporation"
       },
@@ -4812,8 +6718,16 @@
         "full_name": "PPL Corporation"
       },
       {
+        "symbol": "POR",
+        "full_name": "Portland General Electric Co"
+      },
+      {
         "symbol": "SO",
         "full_name": "The Southern Company"
+      },
+      {
+        "symbol": "TXNM",
+        "full_name": "TXNM Energy Inc"
       },
       {
         "symbol": "WEC",
@@ -4826,8 +6740,8 @@
     ],
     "Utilities_Regulated_Gas": [
       {
-        "symbol": "NFE",
-        "full_name": "New Fortress Energy Inc."
+        "symbol": "ATO",
+        "full_name": "Atmos Energy Corp"
       },
       {
         "symbol": "NI",
@@ -4846,6 +6760,10 @@
       {
         "symbol": "WTRG",
         "full_name": "Essential Utilities, Inc."
+      },
+      {
+        "symbol": "ARIS",
+        "full_name": "Aris Water Solutions Inc"
       }
     ],
     "Utilities_Renewable": [
@@ -4854,28 +6772,40 @@
         "full_name": "Altus Power, Inc."
       },
       {
+        "symbol": "BEPC",
+        "full_name": "Brookfield Renewable Corp"
+      },
+      {
         "symbol": "CEG",
         "full_name": "Constellation Energy Corporation"
+      },
+      {
+        "symbol": "CWEN",
+        "full_name": "Clearway Energy Inc"
       },
       {
         "symbol": "FLNC",
         "full_name": "Fluence Energy, Inc."
       },
       {
-        "symbol": "GEV",
-        "full_name": "GE Vernova Inc."
-      },
-      {
-        "symbol": "NEP",
-        "full_name": ""
-      },
-      {
         "symbol": "NRGV",
         "full_name": "Energy Vault Holdings, Inc."
       },
       {
+        "symbol": "ORA",
+        "full_name": "Ormat Technologies Inc"
+      },
+      {
+        "symbol": "RNW",
+        "full_name": "3M Company"
+      },
+      {
         "symbol": "STEM",
         "full_name": "Stem, Inc."
+      },
+      {
+        "symbol": "XIFR",
+        "full_name": "XPLR Infrastructure LP"
       }
     ]
   },

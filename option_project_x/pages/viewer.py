@@ -109,14 +109,24 @@ def select_exact_ticker(search, options):
     # otherwise, do nothing (leave the dropdown open)
     return no_update
 
+
+last_n = 0  # module‑level state
+
 # Callback: update graph when ticker or checkbox changes
 @dash.callback(
-    Output('oi-graph','figure'),
-    Input('ticker-input','n_submit'),
-    Input('ticker-input','value'),
-    Input('show-unusual','value'),
+    Output('oi-graph', 'figure'),
+    Input('ticker-input', 'n_submit'),
+    State('ticker-input', 'value'),
+    State('show-unusual', 'value'),
 )
-def update_graph(n, val, show):
-    if not n or not val:
+def update_graph(n_submit, val, show):
+    global last_n
+    # if Enter was never hit, n_submit is None or 0
+    if not n_submit:
         return go.Figure()
+    # if this is the same submission count, do nothing
+    if n_submit == last_n:
+        return no_update
+    last_n = n_submit
+    # now draw based on the latest value
     return make_option_chain_figure(val, 'yes' in show)
