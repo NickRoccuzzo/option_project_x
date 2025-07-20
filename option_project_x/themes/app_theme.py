@@ -133,8 +133,7 @@ def finalize_fig(fig: go.Figure, revision: str = None) -> go.Figure:
     return fig
 
 
-def build_option_chain_layout(
-    *, symbol: str, last_price: float | None, idx: List[int], labels: List[str]) -> Dict[str, Any]:
+def build_option_chain_layout(*, symbol: str, last_price: float | None, idx: List[int], labels: List[str]) -> Dict[str, Any]:
     """
     Return layout kwargs for the option chain figure.
     """

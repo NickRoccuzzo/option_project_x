@@ -6810,7 +6810,7 @@
     ]
   },
   "ETFs": {
-    "S&P_500": [
+    "Standard_and_Poors_ETFs_SP500": [
       {
         "symbol": "SPY",
         "full_name": "SPDR S&P 500 ETF"
@@ -6822,6 +6822,18 @@
       {
         "symbol": "SPXS",
         "full_name": "Direxion Daily S&P 500 Bear 3x Shares"
+      },
+	  {
+        "symbol": "SPEM",
+        "full_name": "SPDR Portfolio Emerging Markets ETF"
+      },
+	  {
+        "symbol": "SPYV",
+        "full_name": "SPDR Portfolio S&P 500 Value ETF"
+      },
+	  {
+        "symbol": "SPYG",
+        "full_name": "SPDR Portfolio S&P 500 Growth ETF"
       }
     ],
     "India": [
@@ -6862,10 +6874,6 @@
       {
         "symbol": "VWO",
         "full_name": "Vanguard FTSE Emerging Markets Fund"
-      },
-      {
-        "symbol": "SPEM",
-        "full_name": "SPDR Portfolio Emerging Markets ETF"
       }
     ],
     "Developed_Markets": [
@@ -6880,10 +6888,6 @@
         "full_name": "Vanguard Growth ETF"
       },
       {
-        "symbol": "SPYG",
-        "full_name": "SPDR Portfolio S&P 500 Growth ETF"
-      },
-      {
         "symbol": "SCHG",
         "full_name": "Schwab US Large-Cap Growth ETF"
       }
@@ -6892,10 +6896,6 @@
       {
         "symbol": "VTV",
         "full_name": "Vanguard Value ETF"
-      },
-      {
-        "symbol": "SPYV",
-        "full_name": "SPDR Portfolio S&P 500 Value ETF"
       },
       {
         "symbol": "SCHV",
