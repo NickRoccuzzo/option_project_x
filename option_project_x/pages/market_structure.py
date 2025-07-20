@@ -1,11 +1,16 @@
-# File: pages/market_structure.py
+# File: option_project_x/pages/market_structure.py
 
 import sqlite3
 import pandas as pd
 import dash
 from dash import html, dcc, dash_table, Input, Output, State
 import plotly.graph_objects as go
-
+from option_project_x.themes.app_theme import (
+    TABLE_STYLE_CELL,
+    TABLE_STYLE_HEADER,
+    TABLE_STYLE_DATA_CONDITIONAL,
+    TABLE_STYLE_TABLE
+)
 from option_project_x.apps.utils import make_option_chain_figure
 
 dash.register_page(__name__, path="/market-structure", name="Market Structure")
@@ -37,9 +42,7 @@ def load_market_structure():
 layout = html.Div([
     html.H2("Market Structure Report"),
 
-    # Flex container: left = table, right = preview
     html.Div([
-        # Left column: the table
         html.Div(
             dash_table.DataTable(
                 id="ms-table",
@@ -56,57 +59,22 @@ layout = html.Div([
                 data=load_market_structure().to_dict("records"),
                 sort_action="native",
                 filter_action="native",
-                hidden_columns=[
-                    "expiration_date",
-                    "avg_oi",
-                    "days_to_expiry"
-                ],
-                style_table={
-                    "width": "100%",
-                    "maxHeight": "500px",
-                    "overflowY": "auto",
-                    "overflowX": "auto"
-                },
-                style_cell={
-                    "textAlign": "center",
-                    "fontSize": "16px",
-                    "padding": "8px"
-                },
-                style_header={
-                    "fontWeight": "bold",
-                    "fontSize": "18px"
-                },
-                style_data_conditional=[
-                    {
-                        "if": {
-                            "filter_query": '{structure} = "BULLISH"',
-                            "column_id": "structure"
-                        },
-                        "backgroundColor": "green",
-                        "color": "white",
-                        "fontWeight": "bold"
-                    },
-                    {
-                        "if": {
-                            "filter_query": '{structure} = "BEARISH"',
-                            "column_id": "structure"
-                        },
-                        "backgroundColor": "red",
-                        "color": "white",
-                        "fontWeight": "bold"
-                    }
-                ]
+                hidden_columns=["expiration_date", "avg_oi", "days_to_expiry"],
+
+                style_table=TABLE_STYLE_TABLE,
+                style_cell=TABLE_STYLE_CELL,
+                style_header=TABLE_STYLE_HEADER,
+                style_data_conditional=TABLE_STYLE_DATA_CONDITIONAL
             ),
             style={"flex": "1", "paddingRight": "20px"}
         ),
 
-        # Right column: the preview graph
         html.Div([
             html.H3("Ticker Preview", style={"textAlign": "center"}),
             dcc.Graph(id="ms-preview-graph", config={"displayModeBar": False})
         ], style={"flex": "1", "paddingLeft": "20px"})
-    ],
-    style={
+
+    ], style={
         "display": "flex",
         "flexDirection": "row",
         "alignItems": "flex-start",
@@ -114,7 +82,6 @@ layout = html.Div([
     })
 
 ], style={"padding": "20px"})
-
 
 @dash.callback(
     Output("ms-preview-graph", "figure"),

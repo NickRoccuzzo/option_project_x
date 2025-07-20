@@ -111,7 +111,7 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
                 size=call_sizes,
                 symbol=ThemeColors.MARKER_CALL_SYMBOL,
                 sizemode='area',
-                color=ThemeColors.TRANSPARENT,
+                color=ThemeColors.CALL_MARKER_TRANSPARENT,
                 line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
             ),
             customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
@@ -124,7 +124,7 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
                 size=put_sizes,
                 symbol=ThemeColors.MARKER_PUT_SYMBOL,
                 sizemode='area',
-                color=ThemeColors.TRANSPARENT,
+                color=ThemeColors.PUT_MARKER_TRANSPARENT,
                 line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
             ),
             customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),

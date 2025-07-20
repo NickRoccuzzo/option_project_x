@@ -1,20 +1,16 @@
+#File: option_project_x/themes/app_theme.py
 from dataclasses import dataclass
 import plotly.graph_objects as go
 from typing import Any, Dict, List, Union
 
-# Overall graph dimensions
-GRAPH_WIDTH: int = 1000
-GRAPH_HEIGHT: int = 500
-NAV_GAP = "1rem"
-NAV_MARGIN = "1.5rem"
-PAGE_PADDING = "1.5rem"
 
-
+# ─── COLOR PALETTE ─────────────────────────────────────────
 @dataclass(frozen=True)
 class ThemeColors:
     # Background colors
     BACKGROUND_COLOR: str = "#0d0b0c"
     PAPER_BACKGROUND_COLOR: str = "#0d0b0c"
+    ACCENT = "#f39c12"
 
     # Primary text
     TEXT_PRIMARY: str = "#e8ebe8"
@@ -29,12 +25,15 @@ class ThemeColors:
     SIZE_FLOOR: int = 10
     SIZE_PEAK: int = 500
 
-    # Line & marker symbols
+    # Lines
     LINE_CALL_COLOR: str = "#75f542"
     LINE_PUT_COLOR: str = "#f54242"
+    # Markers
     MARKER_CALL_SYMBOL: str = "square"
     MARKER_PUT_SYMBOL: str = "square"
-    TRANSPARENT: str = "rgba(0,0,0,0)"
+
+    CALL_MARKER_TRANSPARENT: str = "rgba(38, 233, 40, 0.25)"
+    PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.25)"
 
     # Bar colors
     BAR_CALL_COLOR: str = "#435744"
@@ -52,7 +51,21 @@ class ThemeColors:
     NEGATIVE_COLOR: str = "#de3557"
 
 
-# Base Plotly layout template you can .update_layout(**BASE_LAYOUT)
+# ─── SPACING ────────────────────────────────────
+NAV_GAP = "1rem"
+NAV_MARGIN = "1.5rem"
+PAGE_PADDING = "1.5rem"
+ACTIVE_BORDER = f"2px solid {ThemeColors.ACCENT}"
+ACTIVE_BORDER_RADIUS = "4px"
+ACTIVE_PADDING = "0.25rem 0.5rem"
+
+
+# ─── PLOTLY DEFAULTS ─────────────────────────────────────────
+# PLOTLY GRAPH DIMENSIONS (utils.py/viewer.py)
+GRAPH_WIDTH: int = 1000
+GRAPH_HEIGHT: int = 500
+
+# Base Plotly layout template (**BASE_LAYOUT)
 BASE_LAYOUT = {
     "plot_bgcolor": ThemeColors.BACKGROUND_COLOR,
     "paper_bgcolor": ThemeColors.PAPER_BACKGROUND_COLOR,
@@ -154,3 +167,161 @@ def build_option_chain_layout(*, symbol: str, last_price: float | None, idx: Lis
     layout["title"] = title
     return layout
 
+# ─── MARKET STRUCTURE REPORT Table Styling ────────────────────────────────────────────────────────────
+
+# Base cell & header defaults
+TABLE_STYLE_CELL: Dict[str, Any] = {
+    "textAlign": "center",
+    "fontSize": "16px",
+    "padding": "8px",
+    "fontFamily": ThemeColors.FONT_FAMILY,
+    "color": ThemeColors.TEXT_PRIMARY,
+    "backgroundColor": ThemeColors.BACKGROUND_COLOR,
+}
+
+TABLE_STYLE_HEADER: Dict[str, Any] = {
+    **TABLE_STYLE_CELL,
+    "fontWeight": "bold",
+    "fontSize": "18px",
+    "backgroundColor": ThemeColors.PAPER_BACKGROUND_COLOR,
+}
+
+# Conditional styling by structure
+TABLE_STYLE_DATA_CONDITIONAL: List[Dict[str, Any]] = [
+    {
+        "if": {
+            "filter_query": '{structure} = "BULLISH"',
+            "column_id": "structure"
+        },
+        "backgroundColor": "#32a852",  # a greener green
+        "color": "#ffffff",
+        "fontWeight": "bold"
+    },
+    {
+        "if": {
+            "filter_query": '{structure} = "BEARISH"',
+            "column_id": "structure"
+        },
+        "backgroundColor": "#de3557",  # a deeper red
+        "color": "#ffffff",
+        "fontWeight": "bold"
+    }
+]
+
+# Table container sizing
+TABLE_STYLE_TABLE: Dict[str, Any] = {
+    "width": "100%",
+    "maxHeight": "500px",
+    "overflowY": "auto",
+    "overflowX": "auto"
+}
+
+
+# ─── UNUSUAL VOLUME REPORT Table Styling ────────────────────────────────────────────
+
+UNUSUAL_STYLE_TABLE: Dict[str, Any] = {
+    "width": "100%",
+    "maxHeight": "600px",
+    "overflowY": "auto",
+    "overflowX": "auto",
+}
+
+UNUSUAL_STYLE_CELL: Dict[str, Any] = {
+    "textAlign": "left",
+    "padding": "8px",
+    "fontSize": "14px",
+    "whiteSpace": "normal",
+    "height": "auto",
+    "fontFamily": ThemeColors.FONT_FAMILY,
+    "color": ThemeColors.TEXT_PRIMARY,
+    "backgroundColor": ThemeColors.BACKGROUND_COLOR,
+}
+
+# Column‑specific widths
+UNUSUAL_STYLE_CELL_CONDITIONAL: List[Dict[str, Any]] = [
+    {"if": {"column_id": "ticker"},           "width": "40px"},
+    {"if": {"column_id": "expiration_date"},  "width": "60px"},
+    {"if": {"column_id": "strike"},           "width": "60px"},
+    {"if": {"column_id": "volume"},           "width": "40px"},
+    {"if": {"column_id": "openInterest"},     "width": "20px"},
+    {"if": {"column_id": "total_spent"},      "width": "70px"},
+]
+
+UNUSUAL_STYLE_HEADER: Dict[str, Any] = {
+    "backgroundColor": ThemeColors.PAPER_BACKGROUND_COLOR,
+    "fontWeight": "bold",
+    "fontSize": "16px",
+    "fontFamily": ThemeColors.FONT_FAMILY,
+    "color": ThemeColors.TEXT_PRIMARY,
+}
+
+# Conditional formatting
+UNUSUAL_STYLE_DATA_CONDITIONAL: List[Dict[str, Any]] = [
+    # CALL vs PUT coloring in strike column
+    {
+        "if": {
+            "column_id": "strike",
+            "filter_query": '{strike} contains "CALL"'
+        },
+        "color": ThemeColors.LINE_CALL_COLOR
+    },
+    {
+        "if": {
+            "column_id": "strike",
+            "filter_query": '{strike} contains "PUT"'
+        },
+        "color": ThemeColors.LINE_PUT_COLOR
+    },
+
+    # DTE heatmap on expiration_date
+    *[
+        {
+            "if": {
+                "filter_query": f'{{DTE}} > {low} && {{DTE}} <= {high}',
+                "column_id": "expiration_date"
+            },
+            "backgroundColor": shade,
+            "color": "white" if i < 7 else "black"
+        }
+        for i, (low, high, shade) in enumerate([
+            (0,   3,  "#2f2ab8"),
+            (3,   5,  "#423dba"),
+            (5,   10, "#5754ba"),
+            (10,  20, "#6765b8"),
+            (20,  30, "#7674b5"),
+            (30,  40, "#8b8ab5"),
+            (40,  50, "#9f9eb8"),
+            (50,  60, "#adadb8"),
+            (60,  90, "#dedee0"),
+        ])
+    ],
+
+    # total_spent thresholds
+    {
+        "if": {
+            "column_id": "total_spent",
+            "filter_query": "{total_spent} > 1000000"
+        },
+        "backgroundColor": "#e1ff00",
+        "color": "black",
+        "fontWeight": "bold"
+    },
+    {
+        "if": {
+            "column_id": "total_spent",
+            "filter_query": "{total_spent} > 800000"
+        },
+        "backgroundColor": "#ecff5e",
+        "color": "black",
+        "fontWeight": "bold"
+    },
+    {
+        "if": {
+            "column_id": "total_spent",
+            "filter_query": "{total_spent} > 500000"
+        },
+        "backgroundColor": "#eefc86",
+        "color": "black",
+        "fontWeight": "bold"
+    },
+]

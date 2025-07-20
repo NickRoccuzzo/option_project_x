@@ -1,5 +1,4 @@
-# File: pages/unusual.py
-
+# File: option_project_x/pages/unusual.py
 import dash
 import sqlite3
 import pandas as pd
@@ -10,7 +9,14 @@ from dash import dash_table
 from dash.dash_table.Format import Format, Group, Scheme, Symbol
 
 import plotly.graph_objects as go
-from option_project_x.apps.utils import make_option_chain_figure  # <-- shared helper
+from option_project_x.apps.utils import make_option_chain_figure
+from option_project_x.themes.app_theme import (
+    UNUSUAL_STYLE_TABLE,
+    UNUSUAL_STYLE_CELL,
+    UNUSUAL_STYLE_CELL_CONDITIONAL,
+    UNUSUAL_STYLE_HEADER,
+    UNUSUAL_STYLE_DATA_CONDITIONAL
+)
 
 dash.register_page(__name__, path='/unusual', name='Unusual Volume Report')
 
@@ -50,9 +56,7 @@ def layout():
     return html.Div([
         html.H2("Unusual Volume Report"),
 
-        # Flex container: table on left, preview on right
         html.Div([
-            # Left: search + table
             html.Div([
                 dcc.Input(
                     id='ticker-search',
@@ -64,12 +68,12 @@ def layout():
                 dash_table.DataTable(
                     id='unusual-table',
                     columns=[
-                        {'name': 'Ticker',          'id': 'ticker'},
-                        {'name': 'Expiry',          'id': 'expiration_date'},
-                        {'name': 'Strike',          'id': 'strike'},
-                        {'name': 'Volume',          'id': 'volume'},
-                        {'name': 'OI',              'id': 'openInterest'},
-                        {'name': 'DTE', 'id': 'DTE', 'type': 'numeric'},
+                        {'name': 'Ticker',         'id': 'ticker'},
+                        {'name': 'Expiry',         'id': 'expiration_date'},
+                        {'name': 'Strike',         'id': 'strike'},
+                        {'name': 'Volume',         'id': 'volume'},
+                        {'name': 'OI',             'id': 'openInterest'},
+                        {'name': 'DTE',            'id': 'DTE',            'type': 'numeric'},
                         {
                             'name': 'Total Spent',
                             'id': 'total_spent',
@@ -90,145 +94,24 @@ def layout():
                     sort_action='native',
                     sort_mode='multi',
                     sort_by=[{'column_id': 'DTE', 'direction': 'asc'}],
-                    style_table={
-                        'width': '100%',
-                        'maxHeight': '600px',   # show ~15 rows, then scroll
-                        'overflowY': 'auto',
-                        'overflowX': 'auto'
-                    },
-                    style_cell={
-                        'textAlign': 'left',
-                        'padding': '8px',
-                        'fontSize': '14px',
-                        'whiteSpace': 'normal',
-                        'height': 'auto'
-                    },
-                    style_cell_conditional=[
-                        {'if': {'column_id': 'ticker'},           'width': '40px'},
-                        {'if': {'column_id': 'expiration_date'},  'width': '60px'},
-                        {'if': {'column_id': 'strike'},           'width': '60px'},
-                        {'if': {'column_id': 'volume'},           'width': '40px'},
-                        {'if': {'column_id': 'openInterest'},     'width': '20px'},
-                        {'if': {'column_id': 'total_spent'},      'width': '70px'},
-                    ],
-                    style_header={
-                        'backgroundColor': 'lightgrey',
-                        'fontWeight': 'bold',
-                        'fontSize': '16px'
-                    },
-                    style_data_conditional=[
-                        # Color CALL green, PUT red in Strike column
-                        {
-                            'if': {
-                                'column_id': 'strike',
-                                'filter_query': '{strike} contains "CALL"'
-                            },
-                            'color': 'green'
-                        },
-                        {
-                            'if': {
-                                'column_id': 'strike',
-                                'filter_query': '{strike} contains "PUT"'
-                            },
-                            'color': 'red'
-                        },
-                        # DTE-based expiration_date formatting
-                        {
-                            'if': {
-                                'filter_query': '{DTE} <= 3',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#2f2ab8',
-                            'color': 'white'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 3 && {DTE} <= 5',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#423dba',
-                            'color': 'white'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 5 && {DTE} <= 10',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#5754ba',
-                            'color': 'white'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 10 && {DTE} <= 20',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#6765b8',
-                            'color': 'white'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 20 && {DTE} <= 30',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#7674b5',
-                            'color': 'white'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 30 && {DTE} <= 40',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#8b8ab5',
-                            'color': 'white'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 40 && {DTE} <= 50',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#9f9eb8',
-                            'color': 'white'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 50 && {DTE} <= 60',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#adadb8',
-                            'color': 'black'
-                        },
-                        {
-                            'if': {
-                                'filter_query': '{DTE} > 60 && {DTE} <= 90',
-                                'column_id': 'expiration_date'
-                            },
-                            'backgroundColor': '#dedee0',
-                            'color': 'black'
-                        },
-                        {
-                            'if': {'column_id': 'total_spent', 'filter_query': '{total_spent} > 500000'},
-                            'backgroundColor': '#eefc86', 'color': 'black', 'fontWeight': 'bold'
-                        },
-                        {
-                            'if': {'column_id': 'total_spent', 'filter_query': '{total_spent} > 800000'},
-                            'backgroundColor': '#ecff5e', 'color': 'black', 'fontWeight': 'bold'
-                        },
-                        {
-                            'if': {'column_id': 'total_spent', 'filter_query': '{total_spent} > 1000000'},
-                            'backgroundColor': '#e1ff00', 'color': 'black', 'fontWeight': 'bold'
-                        },
-                    ],
+
+                    style_table=UNUSUAL_STYLE_TABLE,
+                    style_cell=UNUSUAL_STYLE_CELL,
+                    style_cell_conditional=UNUSUAL_STYLE_CELL_CONDITIONAL,
+                    style_header=UNUSUAL_STYLE_HEADER,
+                    style_data_conditional=UNUSUAL_STYLE_DATA_CONDITIONAL
                 )
             ], style={'flex': '1', 'paddingRight': '20px'}),
 
-            # Right: live preview graph
             html.Div([
                 html.H3("Ticker Preview", style={'textAlign':'center'}),
                 dcc.Graph(id='unusual-preview-graph', config={'displayModeBar': False})
             ], style={'flex': '1', 'paddingLeft': '20px'})
+
         ], style={'display': 'flex', 'alignItems': 'flex-start'}),
 
     ], style={'padding': '20px'})
+
 
 # Populate & filter the table data
 @dash.callback(

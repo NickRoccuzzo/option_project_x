@@ -1,5 +1,4 @@
-# File: /pages/viewer.py
-
+# File: option_project_x/pages/viewer.py
 import numpy as np
 import dash
 import pandas as pd
@@ -83,33 +82,6 @@ def layout():
         ),
         dcc.Graph(id='oi-graph')
     ], style={'padding': '20px'})
-
-
-@dash.callback(
-    Output('ticker-dropdown', 'value'),
-    Input('ticker-dropdown', 'search_value'),
-    State('ticker-dropdown', 'options'),
-    prevent_initial_call=True
-)
-def select_exact_ticker(search, options):
-    """
-    If the user’s search string exactly equals one of the option values,
-    immediately set that as the dropdown’s value.
-    """
-    if not search:
-        return no_update
-
-    # normalize case so “m” matches “M”
-    target = search.strip().upper()
-    # look for an exact match in the options’ values
-    for opt in options:
-        if opt['value'].upper() == target:
-            return opt['value']
-
-    # otherwise, do nothing (leave the dropdown open)
-    return no_update
-
-
 
 
 # Callback: update graph when ticker or checkbox changes
