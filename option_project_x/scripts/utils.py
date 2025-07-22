@@ -1,0 +1,197 @@
+# File: option_project_x/scripts/utils.py
+import sqlite3
+import numpy as np
+import pandas as pd
+import yfinance as yf
+import plotly.graph_objects as go
+from option_project_x.themes.app_theme import ThemeColors, finalize_fig, build_option_chain_layout, BASE_LAYOUT
+
+# Path to your SQLite DB
+SQLITE_DB_PATH = 'options.db'
+
+
+def get_tickers():
+    """
+    Return a list of all distinct tickers in the option_chain table.
+    """
+    conn = sqlite3.connect(SQLITE_DB_PATH)
+    df = pd.read_sql_query(
+        "SELECT DISTINCT ticker FROM option_chain ORDER BY ticker",
+        conn
+    )
+    conn.close()
+    return df['ticker'].tolist()
+
+
+def get_option_data(symbol):
+    """
+    Load the main option‐chain rows for a given symbol.
+    """
+    conn = sqlite3.connect(SQLITE_DB_PATH)
+    query = '''
+    SELECT
+      expiration_date,
+      call_strike_OI,
+      call_volume_OI,
+      call_OI_OI,
+      put_strike_OI,
+      put_volume_OI,
+      put_OI_OI,
+      call_OI_sum,
+      put_OI_sum
+    FROM option_chain
+    WHERE ticker = ?
+    ORDER BY expiration_date
+    '''
+    df = pd.read_sql_query(query, conn, params=[symbol])
+    conn.close()
+
+    df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
+    return df
+
+
+def get_unusual_volume(symbol):
+    """
+    Load up to all the unusual volume annotations for a given ticker.
+    """
+    conn = sqlite3.connect(SQLITE_DB_PATH)
+    query = '''
+    SELECT expiration_date, side, strike, volume
+    FROM unusual_volume_report
+    WHERE ticker = ?
+    '''
+    df = pd.read_sql_query(query, conn, params=[symbol])
+    conn.close()
+
+    df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
+    return df
+
+
+def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figure:
+    """
+    Build and return the Plotly Figure for a given ticker,
+    optionally overlaying up to 5 unusual‐volume annotations.
+    """
+    symbol = symbol.strip().upper()
+    if not symbol or symbol not in get_tickers():
+        return go.Figure()
+
+    # Fetch last price via yfinance
+    ticker_obj = yf.Ticker(symbol)
+    try:
+        last_price = ticker_obj.fast_info['last_price']
+    except Exception:
+        hist = ticker_obj.history(period='1d')
+        last_price = hist['Close'].iloc[-1] if not hist.empty else None
+
+    # Load data
+    df = get_option_data(symbol)
+    labels = df['expiration_date'].dt.strftime('%Y-%m-%d').tolist()
+    idx = np.arange(len(df))
+
+    # Normalize for marker sizing
+    all_oi = np.concatenate([df['call_OI_OI'], df['put_OI_OI']])
+    if all_oi.size:
+        mi, ma = all_oi.min(), all_oi.max()
+        norm = np.ones_like(all_oi) if ma == mi else (all_oi - mi) / (ma - mi)
+        half = len(df)
+        call_norm, put_norm = norm[:half], norm[half:]
+    else:
+        call_norm = put_norm = np.zeros(len(df))
+
+    call_sizes = ThemeColors.SIZE_FLOOR + call_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
+    put_sizes = ThemeColors.SIZE_FLOOR + put_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
+
+    # Build traces
+    fig = go.Figure([
+        go.Scatter(
+            x=idx, y=df['call_strike_OI'], mode='markers+lines', name='Call Strike',
+            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.7),  # ← explicit line styling
+            marker=dict(
+                size=call_sizes,
+                symbol=ThemeColors.MARKER_CALL_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.CALL_MARKER_TRANSPARENT,
+                line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
+            ),
+            customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
+            hovertemplate='CALL $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>'
+        ),
+        go.Scatter(
+            x=idx, y=df['put_strike_OI'], mode='markers+lines', name='Put Strike',
+            line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.7),
+            marker=dict(
+                size=put_sizes,
+                symbol=ThemeColors.MARKER_PUT_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.PUT_MARKER_TRANSPARENT,
+                line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
+            ),
+            customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),
+            hovertemplate='PUT $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>'
+        ),
+        go.Bar(
+            x=idx, y=df['call_OI_sum'], name='Call OI Sum', yaxis='y2', opacity=0.45,
+            marker_color=ThemeColors.BAR_CALL_COLOR, hovertemplate='%{y}<extra></extra>'
+        ),
+        go.Bar(
+            x=idx, y=df['put_OI_sum'], name='Put OI Sum', yaxis='y2', opacity=0.45,
+            marker_color=ThemeColors.BAR_PUT_COLOR, hovertemplate='%{y}<extra></extra>'
+        )
+    ])
+
+    # Last price line
+    if last_price is not None:
+        fig.add_hline(
+            y=last_price,
+            line=dict(color=ThemeColors.CURRENT_PRICE_LINE_COLOR, dash='dash'),
+            annotation_text=f"Last Price: ${last_price:.2f}",
+            annotation_position='top right',
+            annotation_font_color=ThemeColors.TEXT_PRIMARY
+        )
+
+    # Unusual volume annotations
+    if show_unusual:
+        uv = get_unusual_volume(symbol)
+        pos_map = {lbl: i for i, lbl in enumerate(labels)}
+        count = 0
+        for _, row in uv.iterrows():
+            if count >= 5:
+                break
+            key = row['expiration_date'].strftime('%Y-%m-%d')
+            if key in pos_map:
+                is_call = row['side'].lower() == 'call'
+                ay = -30 if is_call else 30
+                border = ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
+                fig.add_annotation(
+                    x=pos_map[key], y=row['strike'], text=f"${row['strike']} {row['side'].title()} x{row['volume']}",
+                    showarrow=True, arrowhead=2, ax=0, ay=ay,
+                    bgcolor=ThemeColors.ANNOTATION_BG,
+                    bordercolor=border, borderwidth=2,
+                    font=dict(size=ThemeColors.ANNOTATION_FONT_SIZE, color=ThemeColors.TEXT_ON_DARK)
+                )
+                count += 1
+        # Highlight points
+        for _, row in uv.iterrows():
+            key = row['expiration_date'].strftime('%Y-%m-%d')
+            if key in pos_map:
+                pos = pos_map[key]
+                fig.add_trace(
+                    go.Scatter(
+                        x=[pos], y=[row['strike']], mode='markers', showlegend=False,
+                        marker=dict(size=20, symbol='circle', color=ThemeColors.POSITIVE_COLOR if row['side'].lower()=='call' else ThemeColors.NEGATIVE_COLOR,
+                                    line=dict(width=2, color=ThemeColors.TEXT_ON_DARK)),
+                        hovertemplate='Strike: $%{y:.2f}<br>Date: '+key+'<br>Vol: '+str(row['volume'])+'<extra></extra>'
+                    )
+                )
+
+# ALWAYS apply the theme layout & return
+    fig.update_layout(**build_option_chain_layout(
+        symbol=symbol,
+        last_price=last_price,
+        idx=list(idx),
+        labels=labels
+    ))
+    finalize_fig(fig)
+    return fig
+
