@@ -14,7 +14,7 @@ Then:
 
     git clone https://github.com/NickRoccuzzo/option_project_x.git
     
-Run 'app.py' inside your chosen IDE / Terminal / etc to launch Dash web app.
+Run 'option_project_x/app.py' inside your chosen IDE / Terminal / etc to launch Dash web app.
 
 
 🧰 under construction 🧰
