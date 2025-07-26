@@ -76,7 +76,9 @@ def layout():
 
         # ticker entry + flow toggle
         dcc.Input(
-            id='ticker-input', type='text', value='',
+            id='ticker-input',
+            type='text',
+            value='',
             placeholder="Type a ticker and press Enter",
             style={'width': '200px', 'marginBottom': '8px'}
         ),
@@ -90,17 +92,20 @@ def layout():
 
         # two‐column flex: left=graph, right=info
         html.Div([
-            # left: graph
+            # Left column: the option‑chain graph
             html.Div(
                 dcc.Graph(
                     id='oi-graph',
                     figure=placeholder_fig("Type a ticker and press Enter"),
                     config={'displayModeBar': False}
                 ),
-                style={'flex': '2'}
+                style={
+                    'flex': '3 1 0px',
+                    'minWidth': '0'
+                }
             ),
 
-            # right: info panel
+            # Right column: the Info Panel
             html.Div([
                 html.H3("Info Panel", style={'textAlign': 'center', 'marginTop': 0}),
                 dcc.Tabs(
@@ -124,27 +129,38 @@ def layout():
                 )
             ],
             style={
-                'flex': '1',
-                'maxWidth': '350px',
+                'flex': '2 1 0px',
+                'minWidth': '0',
                 'marginLeft': '24px',
                 'borderLeft': f'1px solid {ThemeColors.TEXT_PRIMARY}'
             })
+
         ],
-        style={'display': 'flex', 'alignItems': 'flex-start'}),
+        style={
+            'display': 'flex',
+            'alignItems': 'flex-start',
+            'width': '100%',
+            'minWidth': '0'
+        }),
 
     ], style={'padding': '20px'})
+
 
 # ─── Graph callback ─────────────────────────────────────
 @dash.callback(
     Output('oi-graph', 'figure'),
     Input('ticker-input', 'n_submit'),
     Input('show-unusual', 'value'),
-    State('ticker-input', 'value')
+    State('ticker-input', 'value'),
 )
 def update_graph(n_submit, show_list, symbol):
     if not n_submit or not symbol:
         return placeholder_fig("Type a ticker and press Enter")
-    return make_option_chain_figure(symbol.strip().upper(), show_unusual=('yes' in show_list))
+    return make_option_chain_figure(
+        symbol.strip().upper(),
+        show_unusual=('yes' in show_list)
+    )
+
 
 # ─── Info‐panel callback ────────────────────────────────
 @dash.callback(
@@ -171,43 +187,29 @@ def render_info(tab, n_submit, symbol):
                        style={'fontWeight': 'bold', 'color': '#ffa'}),
                 html.Div(f"{item['provider']}  |  {item['date']}",
                          style={'fontSize': '10px', 'opacity': 0.6}),
-                html.P(item['summary'], style={'marginTop': '4px', 'marginBottom': '16px'})
-            ],
-            style={
+                html.P(item['summary'],
+                       style={'marginTop': '4px', 'marginBottom': '16px'})
+            ], style={
                 'borderBottom': '1px solid #333',
                 'paddingBottom': '12px'
             })
             for item in items
         ], style={'paddingRight': '4px'})
 
-
     elif tab == 'insiders':
-
         df = get_insider_transactions(sym)
-
         return dash_table.DataTable(
-
             data=df.to_dict('records'),
-
             columns=[{"name": c, "id": c} for c in df.columns],
-
             **INFO_BOX_TABLE
-
         )
 
-
     elif tab == 'holders':
-
         df = get_institutional_holders(sym)
-
         return dash_table.DataTable(
-
             data=df.to_dict('records'),
-
             columns=[{"name": c, "id": c} for c in df.columns],
-
             **INFO_BOX_TABLE
-
         )
 
     return no_update
