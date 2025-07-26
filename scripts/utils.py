@@ -14,6 +14,7 @@ SQLITE_DB_PATH = 'options.db'
 # cache for symbol -> full_name
 _FULLNAME_CACHE: dict[str, str] = {}
 
+
 def get_full_name(symbol: str) -> str:
     """Return the human-friendly name for a ticker (fallback to the symbol)."""
     sym = symbol.upper()
@@ -29,6 +30,7 @@ def get_full_name(symbol: str) -> str:
                     _FULLNAME_CACHE[t["symbol"].upper()] = t["full_name"]
 
     return _FULLNAME_CACHE.get(sym, sym)
+
 
 def get_tickers():
     """
@@ -217,3 +219,86 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
     finalize_fig(fig)
     return fig
 
+def get_top_news(symbol: str) -> list[dict]:
+    """Return up to 10 news items for `symbol`."""
+    ticker = yf.Ticker(symbol)
+    try:
+        raw = ticker.get_news(count=10, tab="news") or []
+    except Exception:
+        raw = []
+
+    out = []
+    for art in raw[:10]:
+        c = art.get("content", {})
+        title    = c.get("title", "—")
+        provider = c.get("provider", {}).get("displayName", "Unknown")
+        pubDate  = c.get("pubDate")
+        date     = (
+            pd.to_datetime(pubDate)
+              .strftime("%b %d, %Y %I:%M %p")
+            if pubDate else "Unknown date"
+        )
+        summary  = c.get("summary") or c.get("description", "")
+        # robust link extraction
+        link = ""
+        click = c.get("clickThroughUrl")
+        if isinstance(click, dict):
+            link = click.get("url", "")
+        if not link:
+            link = c.get("previewUrl") or c.get("canonicalUrl", {}).get("url", "")
+
+        out.append({
+            "title":    title,
+            "provider": provider,
+            "date":     date,
+            "summary":  summary,
+            "link":     link
+        })
+    return out
+
+
+def get_insider_transactions(symbol: str) -> pd.DataFrame:
+    """
+    Return the latest insider transactions for `symbol`.
+    Columns: Shares, Value, URL Text, Insider, Position, Transaction, Start Date, Ownership
+    """
+    ticker = yf.Ticker(symbol)
+    try:
+        df = ticker.get_insider_transactions().copy()
+    except Exception:
+        # empty dataframe with expected columns
+        cols = ["Shares","Value","URL Text","Insider",
+                "Position","Transaction","Start Date","Ownership"]
+        return pd.DataFrame([], columns=cols)
+
+    # no further formatting here—dash_table will render raw values
+    return df
+
+
+def get_institutional_holders(symbol: str) -> pd.DataFrame:
+    """
+    Return the top institutional holders for `symbol`, formatted.
+    Columns: Report Date, Holder, Pct Held, Shares, Value, Pct Change
+    """
+    ticker = yf.Ticker(symbol)
+    try:
+        df = ticker.get_institutional_holders().copy()
+    except Exception:
+        cols = ["Report Date","Holder","Pct Held","Shares","Value","Pct Change"]
+        return pd.DataFrame([], columns=cols)
+
+    # rename & format
+    df = df.rename(columns={
+        "Date Reported": "Report Date",
+        "pctHeld":       "Pct Held",
+        "pctChange":     "Pct Change"
+    })
+
+    # format columns
+    df["Report Date"] = pd.to_datetime(df["Report Date"]).dt.strftime("%b %d, %Y")
+    df["Pct Held"]    = (df["Pct Held"] * 100).map("{:,.2f}%".format)
+    df["Pct Change"]  = (df["Pct Change"] * 100).map("{:+.2f}%".format)
+    df["Shares"]      = df["Shares"].astype(int).map("{:,}".format)
+    df["Value"]       = df["Value"].astype(int).map("${:,}".format)
+
+    return df
