@@ -156,3 +156,4 @@ def preview_unusual(active_cell, rows, page_current, page_size):
     symbol = rows[abs_idx]['ticker']
 
     return make_option_chain_figure(symbol, show_unusual=True)
+
