@@ -48,7 +48,7 @@ app.layout = html.Div([
 
     # Navigation directions
     html.P(
-        "Shift + ←/→ to toggle pages",
+        "Select or Hold Shift + ←/→ to toggle pages",
         style={"marginTop": 0, "marginRight": 0, "marginBottom": "12px", "marginLeft": "20px", "fontSize": "10px"}
     ),
 

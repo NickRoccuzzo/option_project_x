@@ -100,3 +100,4 @@ def update_graph(n_submit, show_list, symbol):
         return placeholder_fig("Type a ticker and press Enter")
 
     return make_option_chain_figure(symbol, show_unusual=('yes' in show_list))
+
