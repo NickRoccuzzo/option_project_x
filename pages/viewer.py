@@ -10,6 +10,7 @@ from dash import html, dcc, dash_table, Input, Output, State, no_update
 from option_project_x.scripts.utils import (
     make_option_chain_figure,
     get_top_news,
+    strip_html,
     get_insider_transactions,
     get_institutional_holders
 )
@@ -187,7 +188,7 @@ def render_info(tab, n_submit, symbol):
                        style={'fontWeight': 'bold', 'color': '#ffa'}),
                 html.Div(f"{item['provider']}  |  {item['date']}",
                          style={'fontSize': '10px', 'opacity': 0.6}),
-                html.P(item['summary'],
+                html.P(strip_html(item['summary']),
                        style={'marginTop': '4px', 'marginBottom': '16px'})
             ], style={
                 'borderBottom': '1px solid #333',

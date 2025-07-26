@@ -1,6 +1,7 @@
 # File: option_project_x/scripts/utils.py
 import sqlite3
 import json
+import re
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -313,3 +314,8 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
 
     return df
 
+def strip_html(raw: str) -> str:
+    if not raw:
+        return ""
+    # remove any <tag>…</tag> or self‑closing <tag/>
+    return re.sub(r"<[^>]*>", "", raw)
