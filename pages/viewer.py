@@ -13,7 +13,7 @@ from option_project_x.scripts.utils import (
     get_insider_transactions,
     get_institutional_holders
 )
-from option_project_x.themes.app_theme import placeholder_fig
+from option_project_x.themes.app_theme import placeholder_fig, ThemeColors, GRAPH_HEIGHT, INFO_BOX_TABLE
 
 # Register this file as a Dash page
 # Multipage support in app.py will pick up this module
@@ -74,34 +74,35 @@ def layout():
     return html.Div([
         html.H2("Option Chain Viewer"),
 
-        # Ticker input & unusual toggle
+        # ticker entry + flow toggle
         dcc.Input(
             id='ticker-input', type='text', value='',
-            placeholder="Search your ticker…",
-            style={'width': '200px', 'marginBottom': '10px'}
+            placeholder="Type a ticker and press Enter",
+            style={'width': '200px', 'marginBottom': '8px'}
         ),
         dcc.Checklist(
             id='show-unusual',
             options=[{'label': 'Show Option Flow', 'value': 'yes'}],
-            value=[], inline=True,
-            style={'margin': '10px 0'}
+            value=[],
+            inline=True,
+            style={'marginBottom': '16px'}
         ),
 
-        # Two-column container
+        # two‐column flex: left=graph, right=info
         html.Div([
-            # Left: Option chain graph
+            # left: graph
             html.Div(
                 dcc.Graph(
                     id='oi-graph',
                     figure=placeholder_fig("Type a ticker and press Enter"),
                     config={'displayModeBar': False}
                 ),
-                style={'flex': 1}
+                style={'flex': '2'}
             ),
 
-            # Right: Info Box with tabs
+            # right: info panel
             html.Div([
-                html.H3("Info Panel", style={'textAlign': 'center'}),
+                html.H3("Info Panel", style={'textAlign': 'center', 'marginTop': 0}),
                 dcc.Tabs(
                     id='info-tabs',
                     value='news',
@@ -115,32 +116,37 @@ def layout():
                     id='info-content',
                     style={
                         'overflowY': 'auto',
-                        'maxHeight': '400px',
-                        'padding': '10px',
+                        'maxHeight': f'{GRAPH_HEIGHT}px',
+                        'padding': '8px',
                         'backgroundColor': '#111',
                         'borderRadius': '4px'
                     }
                 )
-            ], style={'flex': 1, 'paddingLeft': '20px'})
-        ], style={'display': 'flex', 'alignItems': 'flex-start'}),
+            ],
+            style={
+                'flex': '1',
+                'maxWidth': '350px',
+                'marginLeft': '24px',
+                'borderLeft': f'1px solid {ThemeColors.TEXT_PRIMARY}'
+            })
+        ],
+        style={'display': 'flex', 'alignItems': 'flex-start'}),
 
     ], style={'padding': '20px'})
-
 
 # ─── Graph callback ─────────────────────────────────────
 @dash.callback(
     Output('oi-graph', 'figure'),
     Input('ticker-input', 'n_submit'),
     Input('show-unusual', 'value'),
-    State('ticker-input', 'value'),
+    State('ticker-input', 'value')
 )
 def update_graph(n_submit, show_list, symbol):
     if not n_submit or not symbol:
         return placeholder_fig("Type a ticker and press Enter")
     return make_option_chain_figure(symbol.strip().upper(), show_unusual=('yes' in show_list))
 
-
-# ─── Info-box callback ───────────────────────────────────
+# ─── Info‐panel callback ────────────────────────────────
 @dash.callback(
     Output('info-content', 'children'),
     Input('info-tabs', 'value'),
@@ -152,7 +158,7 @@ def render_info(tab, n_submit, symbol):
     if not n_submit or not symbol:
         return html.Div(
             "Type a ticker and press Enter",
-            style={'color': '#ccc', 'textAlign': 'center'}
+            style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'}
         )
 
     sym = symbol.strip().upper()
@@ -164,34 +170,44 @@ def render_info(tab, n_submit, symbol):
                 html.A(item['title'], href=item['link'], target='_blank',
                        style={'fontWeight': 'bold', 'color': '#ffa'}),
                 html.Div(f"{item['provider']}  |  {item['date']}",
-                         style={'fontSize': '10px', 'opacity': 0.7}),
-                html.P(item['summary'], style={'marginTop': '4px', 'marginBottom': '12px'})
-            ], style={
-                'marginBottom': '20px',
-                'borderBottom': '1px solid #444',
-                'paddingBottom': '10px'
+                         style={'fontSize': '10px', 'opacity': 0.6}),
+                html.P(item['summary'], style={'marginTop': '4px', 'marginBottom': '16px'})
+            ],
+            style={
+                'borderBottom': '1px solid #333',
+                'paddingBottom': '12px'
             })
             for item in items
-        ], style={'padding': '5px'})
+        ], style={'paddingRight': '4px'})
+
 
     elif tab == 'insiders':
+
         df = get_insider_transactions(sym)
+
         return dash_table.DataTable(
+
             data=df.to_dict('records'),
+
             columns=[{"name": c, "id": c} for c in df.columns],
-            style_table={'overflowX': 'auto'},
-            style_cell={'textAlign': 'left', 'padding': '4px', 'fontSize': '12px'},
-            style_header={'backgroundColor': '#222', 'fontWeight': 'bold'}
+
+            **INFO_BOX_TABLE
+
         )
 
+
     elif tab == 'holders':
+
         df = get_institutional_holders(sym)
+
         return dash_table.DataTable(
+
             data=df.to_dict('records'),
+
             columns=[{"name": c, "id": c} for c in df.columns],
-            style_table={'overflowX': 'auto'},
-            style_cell={'textAlign': 'left', 'padding': '4px', 'fontSize': '12px'},
-            style_header={'backgroundColor': '#222', 'fontWeight': 'bold'}
+
+            **INFO_BOX_TABLE
+
         )
 
     return no_update

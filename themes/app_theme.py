@@ -195,6 +195,7 @@ def placeholder_fig(msg: str = "Select a row to preview the option chain") -> go
         )
     fig.update_xaxes(visible=False)
     fig.update_yaxes(visible=False)
+    fig.update_layout(title={"text": ""})
 
     finalize_fig(fig)  # apply global sizing/colors
     return fig
@@ -357,3 +358,33 @@ UNUSUAL_STYLE_DATA_CONDITIONAL: List[Dict[str, Any]] = [
         "fontWeight": "bold"
     },
 ]
+
+
+# ─── INFO BOX TABLE STYLING ────────────────────────────────────────────────────────────
+INFO_BOX_TABLE: Dict[str, Any] = {
+    # container sizing
+    "style_table": {
+        "width": "100%",
+        "maxHeight": f"{GRAPH_HEIGHT}px",
+        "overflowY": "auto",
+        "overflowX": "auto",
+    },
+    # simple cell styling for readability against dark background
+    "style_cell": {
+        "textAlign": "left",
+        "padding": "6px",
+        "fontSize": "12px",
+        "fontFamily": ThemeColors.FONT_FAMILY,
+        "color": ThemeColors.TEXT_PRIMARY,
+        "backgroundColor": ThemeColors.BACKGROUND_COLOR,
+        "whiteSpace": "normal",
+    },
+    # header row styling
+    "style_header": {
+        "backgroundColor": ThemeColors.PAPER_BACKGROUND_COLOR,
+        "fontWeight": "bold",
+        "fontSize": "14px",
+        "fontFamily": ThemeColors.FONT_FAMILY,
+        "color": ThemeColors.TEXT_PRIMARY,
+    },
+}
