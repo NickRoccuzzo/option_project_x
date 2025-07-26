@@ -306,9 +306,10 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
     # format columns
     df["Report Date"] = pd.to_datetime(df["Report Date"], errors="coerce") \
                           .dt.strftime("%b %d, %Y")
-    df["Pct Held"]    = (df["Pct Held"] * 100).map("{:,.2f}%".format)
-    df["Pct Change"]  = (df["Pct Change"] * 100).map("{:+.2f}%".format)
-    df["Shares"]      = df["Shares"].astype(int).map("{:,}".format)
-    df["Value"]       = df["Value"].astype(int).map("${:,}".format)
+    df["Pct Held"] = (df["Pct Held"] * 100).map("{:,.2f}%".format)
+    df["Pct Change"] = (df["Pct Change"] * 100).map("{:+.2f}%".format)
+    df["Shares"] = df["Shares"].astype(int).map("{:,}".format)
+    df["Value"] = df["Value"].astype(int).map("${:,}".format)
 
     return df
+
