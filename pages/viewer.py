@@ -23,6 +23,7 @@ dash.register_page(__name__, path='/', name='Home')
 SQLITE_DB_PATH = 'options.db'
 
 # // -- Fetch all available tickers from SQLite
+# Fetch all available tickers from SQLite
 def get_tickers():
     conn = sqlite3.connect(SQLITE_DB_PATH)
     df = pd.read_sql_query(
@@ -32,45 +33,7 @@ def get_tickers():
     return df['ticker'].tolist()
 
 
-# // -- Get option chain data
-def get_option_data(symbol):
-    conn = sqlite3.connect(SQLITE_DB_PATH)
-    query = '''
-    SELECT
-      expiration_date,
-      call_strike_OI,
-      call_volume_OI,
-      call_OI_OI,
-      put_strike_OI,
-      put_volume_OI,
-      put_OI_OI,
-      call_OI_sum,
-      put_OI_sum
-    FROM option_chain
-    WHERE ticker = ?
-    ORDER BY expiration_date
-    '''
-    df = pd.read_sql_query(query, conn, params=[symbol])
-    conn.close()
-    df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
-    return df
-
-
-# 3) Fetch unusual volume entries for annotations
-def get_unusual_volume(symbol):
-    conn = sqlite3.connect(SQLITE_DB_PATH)
-    query = '''
-    SELECT expiration_date, side, strike, volume
-    FROM unusual_volume_report
-    WHERE ticker = ?
-    '''
-    df = pd.read_sql_query(query, conn, params=[symbol])
-    conn.close()
-    df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
-    return df
-
-
-# Page layout function called by Dash Pages
+# Page layout
 def layout():
     return html.Div([
         html.H2("Option Chain Viewer"),
@@ -100,24 +63,80 @@ def layout():
                     figure=placeholder_fig("Type a ticker and press Enter"),
                     config={'displayModeBar': False}
                 ),
-                style={
-                    'flex': '3 1 0px',
-                    'minWidth': '0'
-                }
+                style={'flex': '3 1 0px', 'minWidth': '0'}
             ),
 
             # Right column: the Info Panel
             html.Div([
                 html.H3("Info Panel", style={'textAlign': 'center', 'marginTop': 0}),
+
                 dcc.Tabs(
                     id='info-tabs',
                     value='news',
+                    # this is the container’s style:
+                    style={
+                        'backgroundColor': '#1a1a1a',
+                        'borderBottom': '1px solid #333',
+                        'marginBottom': '12px'
+                    },
                     children=[
-                        dcc.Tab(label='Top News',             value='news'),
-                        dcc.Tab(label='Insider Transactions', value='insiders'),
-                        dcc.Tab(label='Institutional Holders',value='holders'),
+                        dcc.Tab(
+                            label='📰 Top News',
+                            value='news',
+                            style={  # tab’s normal style
+                                'padding': '8px 16px',
+                                'backgroundColor': '#222',
+                                'color': '#aaa',
+                                'border': 'none',
+                                'borderBottom': '2px solid transparent'
+                            },
+                            selected_style={  # tab’s style when active
+                                'padding': '8px 16px',
+                                'backgroundColor': '#111',
+                                'color': '#fff',
+                                'fontWeight': 'bold',
+                                'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                            }
+                        ),
+                        dcc.Tab(
+                            label='💼 Insider Transactions',
+                            value='insiders',
+                            style={
+                                'padding': '8px 16px',
+                                'backgroundColor': '#222',
+                                'color': '#aaa',
+                                'border': 'none',
+                                'borderBottom': '2px solid transparent'
+                            },
+                            selected_style={
+                                'padding': '8px 16px',
+                                'backgroundColor': '#111',
+                                'color': '#fff',
+                                'fontWeight': 'bold',
+                                'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                            }
+                        ),
+                        dcc.Tab(
+                            label='🏛️ Institutional Holders',
+                            value='holders',
+                            style={
+                                'padding': '8px 16px',
+                                'backgroundColor': '#222',
+                                'color': '#aaa',
+                                'border': 'none',
+                                'borderBottom': '2px solid transparent'
+                            },
+                            selected_style={
+                                'padding': '8px 16px',
+                                'backgroundColor': '#111',
+                                'color': '#fff',
+                                'fontWeight': 'bold',
+                                'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                            }
+                        ),
                     ]
                 ),
+
                 html.Div(
                     id='info-content',
                     style={
@@ -136,8 +155,7 @@ def layout():
                 'borderLeft': f'1px solid {ThemeColors.TEXT_PRIMARY}'
             })
 
-        ],
-        style={
+        ], style={
             'display': 'flex',
             'alignItems': 'flex-start',
             'width': '100%',
@@ -197,38 +215,27 @@ def render_info(tab, n_submit, symbol):
             for item in items
         ], style={'paddingRight': '4px'})
 
-
-
     elif tab == 'insiders':
         df = get_insider_transactions(sym)
-
         if df.empty:
-            return html.Div(
-                "No insider transactions data available",
-                style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'}
-            )
-
-        # drop URL/Transaction if you still want:
+            return html.Div("No insider transactions data available",
+                            style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'})
         df = df.drop(columns=["URL Text", "Transaction"], errors="ignore")
-
         return dash_table.DataTable(
             data=df.to_dict('records'),
             columns=[{"name": c, "id": c} for c in df.columns],
             **INFO_BOX_TABLE
         )
 
-
     elif tab == 'holders':
         df = get_institutional_holders(sym)
         if df.empty:
             return html.Div("No institutional‐holders data available",
                             style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'})
-
         return dash_table.DataTable(
             data=df.to_dict('records'),
             columns=[{"name": c, "id": c} for c in df.columns],
             **INFO_BOX_TABLE
-
         )
 
     return no_update
