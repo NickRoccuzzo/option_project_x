@@ -260,57 +260,73 @@ def get_top_news(symbol: str) -> list[dict]:
 
 def get_insider_transactions(symbol: str) -> pd.DataFrame:
     """
-    Return the latest insider transactions for `symbol`.
-    Columns: Shares, Value, URL Text, Insider, Position, Transaction, Start Date, Ownership
+    Return the latest insider transactions for `symbol`,
+    or an empty DF with the expected columns if none are available.
+    Drops the URL column, formats Value and Start Date.
     """
     cols = [
         "Shares", "Value", "URL Text", "Insider",
         "Position", "Transaction", "Start Date", "Ownership"
     ]
-    ticker = yf.Ticker(symbol)
+
+    # 1) Fetch or return an empty frame
     try:
-        df = ticker.get_insider_transactions().copy()
+        df = yf.Ticker(symbol).get_insider_transactions().copy()
     except Exception:
         return pd.DataFrame([], columns=cols)
 
-    # if no rows, return empty with expected columns
+    # 2) If no rows, bail
     if df.empty:
         return pd.DataFrame([], columns=cols)
 
-    # no further formatting here—dash_table will render raw values
+    # 3) Drop the URL column
+    df = df.drop(columns=["URL Text"], errors="ignore")
+
+    # 4) Format the Value column as $x,xxx (skip NaNs)
+    if "Value" in df.columns:
+        df["Value"] = df["Value"].apply(
+            lambda x: f"${int(x):,}" if pd.notna(x) else ""
+        )
+
+    # 5) Strip off the time from Start Date
+    if "Start Date" in df.columns:
+        df["Start Date"] = pd.to_datetime(df["Start Date"])\
+                              .dt.strftime("%Y-%m-%d")
+
     return df
 
 
 def get_institutional_holders(symbol: str) -> pd.DataFrame:
     """
-    Return the top institutional holders for `symbol`, formatted.
-    Columns: Report Date, Holder, Pct Held, Shares, Value, Pct Change
+    Return the top institutional holders for `symbol`,
+    or an empty DF with the expected columns if none are available.
+    Formats Value as a human‑readable dollar amount.
     """
-    cols = ["Report Date", "Holder", "Pct Held", "Shares", "Value", "Pct Change"]
-    ticker = yf.Ticker(symbol)
+    cols = ["Report Date","Holder","Pct Held","Shares","Value","Pct Change"]
     try:
-        df = ticker.get_institutional_holders().copy()
+        raw = yf.Ticker(symbol).get_institutional_holders().copy()
     except Exception:
         return pd.DataFrame([], columns=cols)
 
-    # if no rows, bail out
-    if df.empty:
+    # if they didn't give us a Date Reported, bail
+    if "Date Reported" not in raw.columns:
         return pd.DataFrame([], columns=cols)
 
-    # rename & format
-    df = df.rename(columns={
+    df = raw.rename(columns={
         "Date Reported": "Report Date",
         "pctHeld":       "Pct Held",
         "pctChange":     "Pct Change"
-    })
+    }).copy()
 
-    # format columns
-    df["Report Date"] = pd.to_datetime(df["Report Date"], errors="coerce") \
-                          .dt.strftime("%b %d, %Y")
-    df["Pct Held"] = (df["Pct Held"] * 100).map("{:,.2f}%".format)
+    # already string‑formatted date, but just in case:
+    df["Report Date"] = pd.to_datetime(df["Report Date"])\
+                            .dt.strftime("%Y-%m-%d")
+
+    # format money & pct/number columns
+    df["Value"]      = df["Value"].astype(int).map("${:,}".format)
+    df["Shares"]     = df["Shares"].astype(int).map("{:,}".format)
+    df["Pct Held"]   = (df["Pct Held"] * 100).map("{:,.2f}%".format)
     df["Pct Change"] = (df["Pct Change"] * 100).map("{:+.2f}%".format)
-    df["Shares"] = df["Shares"].astype(int).map("{:,}".format)
-    df["Value"] = df["Value"].astype(int).map("${:,}".format)
 
     return df
 
