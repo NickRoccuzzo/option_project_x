@@ -5,7 +5,7 @@ import pandas as pd
 import sqlite3
 import plotly.graph_objects as go
 import yfinance as yf
-from dash import html, dcc, Input, Output, State, no_update
+from dash import html, dcc, dash_table, Input, Output, State, no_update
 
 from option_project_x.scripts.utils import (
     make_option_chain_figure,
