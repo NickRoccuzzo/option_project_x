@@ -54,106 +54,110 @@ def layout():
             style={'marginBottom': '16px'}
         ),
 
-        # two‐column flex: left=graph, right=info
+        # two‑column flex: left=graph, right=info
         html.Div([
-            # Left column: the option‑chain graph
+
+            # ─── LEFT PANEL: the option‑chain graph ───
             html.Div(
                 dcc.Graph(
                     id='oi-graph',
                     figure=placeholder_fig("Type a ticker and press Enter"),
                     config={'displayModeBar': False}
                 ),
+                className="panel",
                 style={'flex': '3 1 0px', 'minWidth': '0'}
             ),
 
-            # Right column: the Info Panel
-            html.Div([
-                html.H3("Info Panel", style={'textAlign': 'center', 'marginTop': 0}),
+            # ─── RIGHT PANEL: the Info Panel ──────────
+            html.Div(
+                [
+                    html.H3("Info Panel", style={'textAlign': 'center', 'marginTop': 0}),
 
-                dcc.Tabs(
-                    id='info-tabs',
-                    value='news',
-                    # this is the container’s style:
-                    style={
-                        'backgroundColor': '#1a1a1a',
-                        'borderBottom': '1px solid #333',
-                        'marginBottom': '12px'
-                    },
-                    children=[
-                        dcc.Tab(
-                            label='📰 Top News',
-                            value='news',
-                            style={  # tab’s normal style
-                                'padding': '8px 16px',
-                                'backgroundColor': '#222',
-                                'color': '#aaa',
-                                'border': 'none',
-                                'borderBottom': '2px solid transparent'
-                            },
-                            selected_style={  # tab’s style when active
-                                'padding': '8px 16px',
-                                'backgroundColor': '#111',
-                                'color': '#fff',
-                                'fontWeight': 'bold',
-                                'borderBottom': f'2px solid {ThemeColors.ACCENT}'
-                            }
-                        ),
-                        dcc.Tab(
-                            label='💼 Insider Transactions',
-                            value='insiders',
-                            style={
-                                'padding': '8px 16px',
-                                'backgroundColor': '#222',
-                                'color': '#aaa',
-                                'border': 'none',
-                                'borderBottom': '2px solid transparent'
-                            },
-                            selected_style={
-                                'padding': '8px 16px',
-                                'backgroundColor': '#111',
-                                'color': '#fff',
-                                'fontWeight': 'bold',
-                                'borderBottom': f'2px solid {ThemeColors.ACCENT}'
-                            }
-                        ),
-                        dcc.Tab(
-                            label='🏛️ Institutional Holders',
-                            value='holders',
-                            style={
-                                'padding': '8px 16px',
-                                'backgroundColor': '#222',
-                                'color': '#aaa',
-                                'border': 'none',
-                                'borderBottom': '2px solid transparent'
-                            },
-                            selected_style={
-                                'padding': '8px 16px',
-                                'backgroundColor': '#111',
-                                'color': '#fff',
-                                'fontWeight': 'bold',
-                                'borderBottom': f'2px solid {ThemeColors.ACCENT}'
-                            }
-                        ),
-                    ]
-                ),
+                    dcc.Tabs(
+                        id='info-tabs',
+                        value='news',
+                        style={
+                            'backgroundColor': '#1a1a1a',
+                            'borderBottom': '1px solid #333',
+                            'marginBottom': '12px'
+                        },
+                        children=[
+                            dcc.Tab(
+                                label='📰 Top News',
+                                value='news',
+                                style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#222',
+                                    'color': '#aaa',
+                                    'border': 'none',
+                                    'borderBottom': '2px solid transparent'
+                                },
+                                selected_style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#111',
+                                    'color': '#fff',
+                                    'fontWeight': 'bold',
+                                    'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                                }
+                            ),
+                            dcc.Tab(
+                                label='💼 Insider Transactions',
+                                value='insiders',
+                                style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#222',
+                                    'color': '#aaa',
+                                    'border': 'none',
+                                    'borderBottom': '2px solid transparent'
+                                },
+                                selected_style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#111',
+                                    'color': '#fff',
+                                    'fontWeight': 'bold',
+                                    'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                                }
+                            ),
+                            dcc.Tab(
+                                label='🏛️ Institutional Holders',
+                                value='holders',
+                                style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#222',
+                                    'color': '#aaa',
+                                    'border': 'none',
+                                    'borderBottom': '2px solid transparent'
+                                },
+                                selected_style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#111',
+                                    'color': '#fff',
+                                    'fontWeight': 'bold',
+                                    'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                                }
+                            ),
+                        ]
+                    ),
 
-                html.Div(
-                    id='info-content',
-                    style={
-                        'overflowY': 'auto',
-                        'maxHeight': f'{GRAPH_HEIGHT}px',
-                        'padding': '8px',
-                        'backgroundColor': '#111',
-                        'borderRadius': '4px'
-                    }
-                )
-            ],
-            style={
-                'flex': '2 1 0px',
-                'minWidth': '0',
-                'marginLeft': '24px',
-                'borderLeft': f'1px solid {ThemeColors.TEXT_PRIMARY}'
-            })
+                    html.Div(
+                        id='info-content',
+                        style={
+                            'overflowY': 'auto',
+                            'maxHeight': f'{GRAPH_HEIGHT}px',
+                            'padding': '8px',
+                            'backgroundColor': '#111',
+                            'borderRadius': '4px'
+                        }
+                    )
+                ],
+                className="panel",
+                style={
+                    'flex': '2 1 0px',
+                    'minWidth': '0',
+                    'marginLeft': '24px',
+                    'borderLeft': f'1px solid {ThemeColors.TEXT_PRIMARY}'
+                }
+            ),
 
         ], style={
             'display': 'flex',
