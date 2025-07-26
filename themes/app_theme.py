@@ -141,7 +141,7 @@ def finalize_fig(fig: go.Figure, revision: str = None) -> go.Figure:
         paper_bgcolor=ThemeColors.BACKGROUND_COLOR,
         plot_bgcolor=ThemeColors.BACKGROUND_COLOR,
         font={"color": ThemeColors.TEXT_PRIMARY, "family": ThemeColors.FONT_FAMILY},
-        transition={"duration": 0},
+        transition={"duration": 300},
         uirevision=revision
     )
     return fig
@@ -387,4 +387,8 @@ INFO_BOX_TABLE: Dict[str, Any] = {
         "fontFamily": ThemeColors.FONT_FAMILY,
         "color": ThemeColors.TEXT_PRIMARY,
     },
+"style_data_conditional": [
+        {"if": {"state": "active"},   "backgroundColor": "#222"},
+        {"if": {"state": "selected"}, "backgroundColor": "#333"},
+    ]
 }

@@ -262,13 +262,18 @@ def get_insider_transactions(symbol: str) -> pd.DataFrame:
     Return the latest insider transactions for `symbol`.
     Columns: Shares, Value, URL Text, Insider, Position, Transaction, Start Date, Ownership
     """
+    cols = [
+        "Shares", "Value", "URL Text", "Insider",
+        "Position", "Transaction", "Start Date", "Ownership"
+    ]
     ticker = yf.Ticker(symbol)
     try:
         df = ticker.get_insider_transactions().copy()
     except Exception:
-        # empty dataframe with expected columns
-        cols = ["Shares","Value","URL Text","Insider",
-                "Position","Transaction","Start Date","Ownership"]
+        return pd.DataFrame([], columns=cols)
+
+    # if no rows, return empty with expected columns
+    if df.empty:
         return pd.DataFrame([], columns=cols)
 
     # no further formatting here—dash_table will render raw values
@@ -280,11 +285,15 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
     Return the top institutional holders for `symbol`, formatted.
     Columns: Report Date, Holder, Pct Held, Shares, Value, Pct Change
     """
+    cols = ["Report Date", "Holder", "Pct Held", "Shares", "Value", "Pct Change"]
     ticker = yf.Ticker(symbol)
     try:
         df = ticker.get_institutional_holders().copy()
     except Exception:
-        cols = ["Report Date","Holder","Pct Held","Shares","Value","Pct Change"]
+        return pd.DataFrame([], columns=cols)
+
+    # if no rows, bail out
+    if df.empty:
         return pd.DataFrame([], columns=cols)
 
     # rename & format
@@ -295,7 +304,8 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
     })
 
     # format columns
-    df["Report Date"] = pd.to_datetime(df["Report Date"]).dt.strftime("%b %d, %Y")
+    df["Report Date"] = pd.to_datetime(df["Report Date"], errors="coerce") \
+                          .dt.strftime("%b %d, %Y")
     df["Pct Held"]    = (df["Pct Held"] * 100).map("{:,.2f}%".format)
     df["Pct Change"]  = (df["Pct Change"] * 100).map("{:+.2f}%".format)
     df["Shares"]      = df["Shares"].astype(int).map("{:,}".format)

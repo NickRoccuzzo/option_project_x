@@ -196,20 +196,38 @@ def render_info(tab, n_submit, symbol):
             for item in items
         ], style={'paddingRight': '4px'})
 
+
+
     elif tab == 'insiders':
         df = get_insider_transactions(sym)
+
+        if df.empty:
+            return html.Div(
+                "No insider transactions data available",
+                style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'}
+            )
+
+        # drop URL/Transaction if you still want:
+        df = df.drop(columns=["URL Text", "Transaction"], errors="ignore")
+
         return dash_table.DataTable(
             data=df.to_dict('records'),
             columns=[{"name": c, "id": c} for c in df.columns],
             **INFO_BOX_TABLE
         )
 
+
     elif tab == 'holders':
         df = get_institutional_holders(sym)
+        if df.empty:
+            return html.Div("No institutional‐holders data available",
+                            style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'})
+
         return dash_table.DataTable(
             data=df.to_dict('records'),
             columns=[{"name": c, "id": c} for c in df.columns],
             **INFO_BOX_TABLE
+
         )
 
     return no_update
