@@ -11,7 +11,7 @@ class ThemeColors:
     # Background colors
     BACKGROUND_COLOR: str = "#575757"
     PAPER_BACKGROUND_COLOR: str = "#575757"
-    ACCENT = "#127bf3"
+    ACCENT = "#223538"
 
     # Primary text
     TEXT_PRIMARY: str = "#e8ebe8"
@@ -54,11 +54,11 @@ class ThemeColors:
 
 # ─── SPACING ────────────────────────────────────
 NAV_GAP = "1rem"
-NAV_MARGIN = "1.5rem"
-PAGE_PADDING = "1.5rem"
-ACTIVE_BORDER = f"1.73px solid {ThemeColors.ACCENT}"
-ACTIVE_BORDER_RADIUS = "4px"
-ACTIVE_PADDING = "0.25rem 0.5rem"
+NAV_MARGIN = "1rem"
+PAGE_PADDING = "0.8rem"
+ACTIVE_BORDER = f"2.0px solid {ThemeColors.ACCENT}"
+ACTIVE_BORDER_RADIUS = "2px"
+ACTIVE_PADDING = "0.2rem 0.5rem"
 
 
 # ─── PLOTLY DEFAULTS ─────────────────────────────────────────
