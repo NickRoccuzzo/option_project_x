@@ -22,25 +22,28 @@ class ThemeColors:
     TITLE_FONT_FAMILY: str = "Times New Roman, serif"
     TITLE_FONT_SIZE: int = 20
 
-    # Marker sizing
-    SIZE_FLOOR: int = 10
-    SIZE_PEAK: int = 500
-
     # Lines
     LINE_CALL_COLOR: str = "#75f542"
     LINE_PUT_COLOR: str = "#f54242"
-    # Markers
+
+    # MARKERS ( Sizing, Colors )
+        # symbol shape choice
     MARKER_CALL_SYMBOL: str = "square"
     MARKER_PUT_SYMBOL: str = "square"
 
+        # colorization/opaqueness
     CALL_MARKER_TRANSPARENT: str = "rgba(38, 233, 40, 0.2)"
     PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.2)"
 
-    # Bar colors
+        # dynamic sizing control:
+    SIZE_FLOOR: int = 10
+    SIZE_PEAK: int = 500
+
+        # (OI) OPEN-INTEREST BAR Colors
     BAR_CALL_COLOR: str = "#397D75"
     BAR_PUT_COLOR: str = "#800020"
 
-    # Price line
+        # CURRENT PRICE LINE
     CURRENT_PRICE_LINE_COLOR: str = "#00dbf4"
 
     # Annotations
