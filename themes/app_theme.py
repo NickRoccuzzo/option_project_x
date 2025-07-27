@@ -63,7 +63,7 @@ ACTIVE_PADDING = "0.25rem 0.5rem"
 
 # ─── PLOTLY DEFAULTS ─────────────────────────────────────────
 # PLOTLY GRAPH DIMENSIONS (utils.py/viewer.py)
-GRAPH_WIDTH: int = 1100
+GRAPH_WIDTH: int = 1000
 GRAPH_HEIGHT: int = 550
 
 # Base Plotly layout template (**BASE_LAYOUT)
