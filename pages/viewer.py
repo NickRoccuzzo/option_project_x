@@ -59,7 +59,7 @@ def layout():
             options=[{'label': 'Show Option Flow', 'value': 'yes'}],
             value=[],
             inline=True,
-            style={'marginBottom': '16px'}
+            style={"fontSize": "15px", "fontStyle": "italic", 'marginBottom': '16px'}
         ),
 
         # two‑column flex: left=graph, right=info
@@ -91,7 +91,7 @@ def layout():
                         },
                         children=[
                             dcc.Tab(
-                                label='📰 Top News',
+                                label='📰 Top News',
                                 value='news',
                                 style={
                                     'padding': '8px 16px',
@@ -109,7 +109,7 @@ def layout():
                                 }
                             ),
                             dcc.Tab(
-                                label='💼 Insider Transactions',
+                                label='💼 Insider Transactions',
                                 value='insiders',
                                 style={
                                     'padding': '8px 16px',
@@ -127,7 +127,7 @@ def layout():
                                 }
                             ),
                             dcc.Tab(
-                                label='🏛️ Institutional Holders',
+                                label='🏛️ Institutional Holders',
                                 value='holders',
                                 style={
                                     'padding': '8px 16px',
