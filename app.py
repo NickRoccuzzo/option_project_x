@@ -30,7 +30,7 @@ app.layout = html.Div([
                 style={
                     "display": "block",
                     "margin": "0 0 0.5px 0",
-                    "maxWidth": "295px",  # never wider than this
+                    "maxWidth": "275px",  # never wider than this
                     "width": "90%",  # but shrink down if needed
                     "height": "auto",  # preserve aspect ratio
                     "cursor": "pointer"

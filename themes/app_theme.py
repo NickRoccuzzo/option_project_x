@@ -8,47 +8,50 @@ from typing import Any, Dict, List, Optional
 # ─── COLOR PALETTE ─────────────────────────────────────────
 @dataclass(frozen=True)
 class ThemeColors:
-    # Background colors
+
+    FONT_FAMILY: str = "Arial, sans-serif"
+    ACCENT = "#223538"
+
+    # PLOTLY GRAPH COLORS
     BACKGROUND_COLOR: str = "#575757"
     PAPER_BACKGROUND_COLOR: str = "#575757"
-    ACCENT = "#223538"
 
     # Primary text
     TEXT_PRIMARY: str = "#e8ebe8"
     TEXT_ON_DARK: str = "#ffffff"
 
-    # OI Font/Sizing
-    FONT_FAMILY: str = "Arial, sans-serif"
+        # X-AXIS Expiry Dates Font Size
+    EXPIRATION_DATES_FONT_SIZE: int = 13
+
+    # Y-AXIS2 OPEN-INTEREST Fonts & Size (OI)
     TITLE_FONT_FAMILY: str = "Times New Roman, serif"
-    TITLE_FONT_SIZE: int = 20
+    TITLE_FONT_SIZE: int = 22
 
-    # Lines
-    LINE_CALL_COLOR: str = "#75f542"
-    LINE_PUT_COLOR: str = "#f54242"
-
-    # MARKERS ( Sizing, Colors )
-        # symbol shape choice
-    MARKER_CALL_SYMBOL: str = "square"
-    MARKER_PUT_SYMBOL: str = "square"
-
-        # colorization/opaqueness
-    CALL_MARKER_TRANSPARENT: str = "rgba(38, 233, 40, 0.2)"
-    PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.2)"
-
-        # dynamic sizing control:
-    SIZE_FLOOR: int = 10
-    SIZE_PEAK: int = 500
-
-        # (OI) OPEN-INTEREST BAR Colors
+        # OPEN-INTEREST Bar Graphs (OI)
     BAR_CALL_COLOR: str = "#397D75"
     BAR_PUT_COLOR: str = "#800020"
+
+    # MAX_CALL // MAX_PUT OI-squares
+
+        # SHAPE
+    MARKER_CALL_SYMBOL: str = "square"
+    MARKER_PUT_SYMBOL: str = "square"
+        # SIZE:
+    SIZE_FLOOR: int = 5
+    SIZE_PEAK: int = 500
+        # COLOR
+    CALL_MARKER_TRANSPARENT: str = "rgba(38, 233, 40, 0.2)"
+    PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.2)"
+        # CONNECTING LINES
+    LINE_CALL_COLOR: str = "#75f542"
+    LINE_PUT_COLOR: str = "#f54242"
 
         # CURRENT PRICE LINE
     CURRENT_PRICE_LINE_COLOR: str = "#00dbf4"
 
     # Annotations
     ANNOTATION_BG: str = "#515452"
-    ANNOTATION_FONT_SIZE: int = 12
+    ANNOTATION_FONT_SIZE: int = 10
 
     # Volume highlight markers
     POSITIVE_COLOR: str = "#32a852"
@@ -56,12 +59,12 @@ class ThemeColors:
 
 
 # ─── SPACING ────────────────────────────────────
-NAV_GAP         = "1rem"
-NAV_MARGIN      = "1rem"
-PAGE_PADDING    = "0.8rem"
-ACTIVE_BG            = ThemeColors.ACCENT
+NAV_GAP = "1rem"
+NAV_MARGIN = "1rem"
+PAGE_PADDING = "0.8rem"
+ACTIVE_BG = ThemeColors.ACCENT
 ACTIVE_BORDER_RADIUS = "2px"
-ACTIVE_PADDING       = "0.2rem 0.5rem"
+ACTIVE_PADDING = "0.2rem 0.5rem"
 
 
 # ─── PLOTLY DEFAULTS ─────────────────────────────────────────
@@ -96,7 +99,7 @@ BASE_LAYOUT = {
         "tickmode": "array",
         "tickfont": {
             "family": ThemeColors.FONT_FAMILY,
-            "size": ThemeColors.ANNOTATION_FONT_SIZE + 4,
+            "size": ThemeColors.EXPIRATION_DATES_FONT_SIZE,
             "color": ThemeColors.TEXT_PRIMARY
         }
     },
