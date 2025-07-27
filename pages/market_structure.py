@@ -48,9 +48,9 @@ layout = html.Div([
     html.P(
             "* The closer C:P Rank is to '1', generally, the more reliable the play",
             style={
-                "fontSize": "13px",  # make it smaller
-                "fontStyle": "italic",  # italicize
-                "marginBottom": "8px",  # give a bit of breathing room
+                "fontSize": "13px",
+                "fontStyle": "italic",
+                "marginBottom": "8px",
                 "color": ThemeColors.TEXT_PRIMARY
             }
         ),
@@ -73,14 +73,13 @@ layout = html.Div([
                 sort_action="native",
                 filter_action="native",
                 hidden_columns=["pct_diff", "avg_oi", "days_to_expiry"],
-                # ← add this block ↓
                 style_table=TABLE_STYLE_TABLE,
                 style_cell={
-                    **TABLE_STYLE_CELL,  # preserve your existing base styles
+                    **TABLE_STYLE_CELL,  # preserve existing base styles
                     "minWidth": "80px",
                     "width": "80px",
                     "maxWidth": "90px",
-                    "textAlign": "center",  # optional: center all cells
+                    "textAlign": "center",  # center all cells
                 },
                 style_header=TABLE_STYLE_HEADER,
                 style_data_conditional=TABLE_STYLE_DATA_CONDITIONAL
