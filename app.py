@@ -30,7 +30,7 @@ app.layout = html.Div([
                 style={
                     "display": "block",
                     "margin": "0 0 0.5px 0",
-                    "maxWidth": "270px",  # never wider than this
+                    "maxWidth": "295px",  # never wider than this
                     "width": "90%",  # but shrink down if needed
                     "height": "auto",  # preserve aspect ratio
                     "cursor": "pointer"
@@ -85,6 +85,7 @@ def update_nav(pathname):
     base_style = {
         "textDecoration": "none",
         "color": ThemeColors.TEXT_PRIMARY,
+        "fontSize": "0.8rem"
     }
 
     # Loop through all registered pages
