@@ -37,11 +37,11 @@ def get_tickers():
 def layout():
     return html.Div([
         html.P(
-            "Ticker Search",
+            "Enter ticker below",
             style={
-                "fontSize": "13px",  # make it smaller
-                "fontStyle": "italic",  # italicize
-                "marginBottom": "8px",  # give a bit of breathing room
+                "fontSize": "11px",
+                "fontStyle": "italic",
+                "marginBottom": "8px",
                 "color": ThemeColors.TEXT_PRIMARY
             }
         ),
@@ -51,7 +51,7 @@ def layout():
             id='ticker-input',
             type='text',
             value='',
-            placeholder="AAPL, TSLA, etc...",
+            placeholder="(AAPL, MSFT, etc...)",
             style={'width': '200px', 'marginBottom': '8px'}
         ),
         dcc.Checklist(
@@ -59,7 +59,7 @@ def layout():
             options=[{'label': 'Show Option Flow', 'value': 'yes'}],
             value=[],
             inline=True,
-            style={"fontSize": "15px", "fontStyle": "italic", 'marginBottom': '16px'}
+            style={"fontSize": "13px", "fontStyle": "italic", 'marginBottom': '16px'}
         ),
 
         # two‑column flex: left=graph, right=info

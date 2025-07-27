@@ -56,11 +56,11 @@ def load_market_structure():
 layout = html.Div([
     # explanatory text
     html.P(
-        "* C:P Ranks closer to '1' are more ideal",
+        "C:P Ranks closer to '1' are more ideal and dependable plays.  Not all tickers pass the threshold",
         style={
-            "fontSize": "13px",
+            "fontSize": "11px",
             "fontStyle": "italic",
-            "marginBottom": "8px",
+            "marginBottom": "3px",
             "color": ThemeColors.TEXT_PRIMARY
         }
     ),
@@ -72,7 +72,7 @@ layout = html.Div([
                 id="ms-search",
                 type="text",
                 value="",
-                placeholder="Filter by ticker…",
+                placeholder="Search by ticker (AAPL, MSFT ...)",
                 style={"marginBottom": "10px", "width": "250px"}
             ),
             dash_table.DataTable(

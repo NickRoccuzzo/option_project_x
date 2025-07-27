@@ -22,7 +22,7 @@ from option_project_x.themes.app_theme import (
     ThemeColors
 )
 
-dash.register_page(__name__, path='/unusual', name='Option Flow')
+dash.register_page(__name__, path='/unusual', name='Unusual Volume')
 
 default_db = 'options.db'
 
@@ -59,9 +59,9 @@ def get_unusual_report(db_path=default_db):
 def layout():
     return html.Div([
         html.P(
-            "* Further out expirations provide a more reliable chance of profit %",
+            "* Prioritize further out expirations, closer to the money, always check the charts",
             style={
-                "fontSize": "13px",  # make it smaller
+                "fontSize": "11px",  # make it smaller
                 "fontStyle": "italic",  # italicize
                 "marginBottom": "8px",  # give a bit of breathing room
                 "color": ThemeColors.TEXT_PRIMARY
