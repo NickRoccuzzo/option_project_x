@@ -16,11 +16,18 @@ from option_project_x.themes.app_theme import (
 )
 from option_project_x.scripts.utils import make_option_chain_figure
 
+# register this page with Dash
 dash.register_page(__name__, path="/market-structure", name="Top Plays")
 
+# path to our SQLite database
 SQLITE_DB_PATH = "options.db"
 
+
 def load_market_structure():
+    """
+    Query the market_structure_report table and return a DataFrame
+    with formatted dates and sorted by final_score descending.
+    """
     conn = sqlite3.connect(SQLITE_DB_PATH)
     df = pd.read_sql_query(
         """
@@ -40,23 +47,34 @@ def load_market_structure():
         parse_dates=["expiration_date"]
     )
     conn.close()
-    # Format expiration_date as YYYY‑MM‑DD
+
+    # Format expiration_date as YYYY-MM-DD for display
     df["expiration_date"] = df["expiration_date"].dt.strftime("%Y-%m-%d")
     return df
 
+
 layout = html.Div([
+    # explanatory text
     html.P(
-            "* The closer C:P Rank is to '1', generally, the more reliable the play",
-            style={
-                "fontSize": "13px",
-                "fontStyle": "italic",
-                "marginBottom": "8px",
-                "color": ThemeColors.TEXT_PRIMARY
-            }
-        ),
+        "* The closer C:P Rank is to '1', generally, the more reliable the play",
+        style={
+            "fontSize": "13px",
+            "fontStyle": "italic",
+            "marginBottom": "8px",
+            "color": ThemeColors.TEXT_PRIMARY
+        }
+    ),
+
     html.Div([
-        # Left panel: the table
-        html.Div(
+        # Left panel: search input + table
+        html.Div([
+            dcc.Input(
+                id="ms-search",
+                type="text",
+                value="",
+                placeholder="Filter by ticker…",
+                style={"marginBottom": "10px", "width": "250px"}
+            ),
             dash_table.DataTable(
                 id="ms-table",
                 columns=[
@@ -66,29 +84,30 @@ layout = html.Div([
                     {"name": "% Diff",      "id": "pct_diff"},
                     {"name": "Avg OI",      "id": "avg_oi"},
                     {"name": "DTE",         "id": "days_to_expiry"},
-                    {"name": "C:P Rank",  "id": "pairedness"},
+                    {"name": "C:P Rank",    "id": "pairedness"},
                     {"name": "Final Score", "id": "final_score"},
                 ],
-                data=load_market_structure().to_dict("records"),
+                data=[],                 # will be populated via callback
+                page_size=20,
                 sort_action="native",
-                filter_action="native",
+                # remove the built-in filter row
                 hidden_columns=["pct_diff", "avg_oi", "days_to_expiry"],
                 style_table=TABLE_STYLE_TABLE,
                 style_cell={
-                    **TABLE_STYLE_CELL,  # preserve existing base styles
+                    **TABLE_STYLE_CELL,
                     "minWidth": "80px",
-                    "width": "80px",
+                    "width":    "80px",
                     "maxWidth": "90px",
-                    "textAlign": "center",  # center all cells
+                    "textAlign": "center",
                 },
                 style_header=TABLE_STYLE_HEADER,
                 style_data_conditional=TABLE_STYLE_DATA_CONDITIONAL
-            ),
-            className="panel",
-            style={"flex": "1", "paddingRight": "20px"}
-        ),
+            )
+        ],
+        className="panel",
+        style={"flex": "1", "paddingRight": "20px"}),
 
-        # Right panel: the preview graph
+        # Right panel: preview graph
         html.Div([
             html.H3("Ticker Preview", style={"textAlign": "center"}),
             dcc.Graph(
@@ -110,6 +129,28 @@ layout = html.Div([
 ], style={"padding": "20px"})
 
 
+# ------------------------------------------------------------------------------
+# CALLBACK: Populate & filter the market-structure table
+# ------------------------------------------------------------------------------
+@dash.callback(
+    Output("ms-table", "data"),
+    Input("ms-search", "value")
+)
+def update_ms_data(search_value):
+    """
+    Load the full market structure DataFrame, then filter
+    by the search_value (case-insensitive) if provided.
+    """
+    df = load_market_structure()
+    if search_value:
+        term = search_value.strip().upper()
+        df = df[df["symbol"].str.upper().str.contains(term)]
+    return df.to_dict("records")
+
+
+# ------------------------------------------------------------------------------
+# CALLBACK: Preview graph on row click
+# ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-preview-graph", "figure"),
     Input("ms-table", "active_cell"),
@@ -122,11 +163,8 @@ def update_preview(active_cell, rows, page_current, page_size):
     if not active_cell:
         return placeholder_fig("Select a ticker on the left")
 
-    # pagination guard
     page_current = page_current or 0
     page_size = page_size or 20
-
-    # absolute index
     abs_idx = page_current * page_size + active_cell["row"]
     symbol = rows[abs_idx]["symbol"]
 
