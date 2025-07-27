@@ -26,5 +26,5 @@
 /* When focused (for keyboard/tab), show a more accessible outline (10% subtler) */
 .panel:focus-within {
   outline: 2px dashed rgba(18,89,243,0.72);
-  outline-offset: 1.8px;
+  outline-offset: 1.5px;
 }

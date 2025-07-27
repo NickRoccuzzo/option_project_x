@@ -18,7 +18,8 @@ from option_project_x.themes.app_theme import (
     UNUSUAL_STYLE_CELL_CONDITIONAL,
     UNUSUAL_STYLE_HEADER,
     UNUSUAL_STYLE_DATA_CONDITIONAL,
-    placeholder_fig
+    placeholder_fig,
+    ThemeColors
 )
 
 dash.register_page(__name__, path='/unusual', name='Option Flow')
@@ -57,7 +58,15 @@ def get_unusual_report(db_path=default_db):
 
 def layout():
     return html.Div([
-        html.H2("Unusual Volume Report"),
+        html.P(
+            "* Further out expirations provide more reliability and higher chance of profit %",
+            style={
+                "fontSize": "13px",  # make it smaller
+                "fontStyle": "italic",  # italicize
+                "marginBottom": "8px",  # give a bit of breathing room
+                "color": ThemeColors.TEXT_PRIMARY
+            }
+        ),
 
         html.Div([
             # Left panel: search + table

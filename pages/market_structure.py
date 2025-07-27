@@ -11,7 +11,8 @@ from option_project_x.themes.app_theme import (
     TABLE_STYLE_HEADER,
     TABLE_STYLE_DATA_CONDITIONAL,
     TABLE_STYLE_TABLE,
-    placeholder_fig
+    placeholder_fig,
+    ThemeColors
 )
 from option_project_x.scripts.utils import make_option_chain_figure
 
@@ -44,8 +45,15 @@ def load_market_structure():
     return df
 
 layout = html.Div([
-    html.H2("Market Structure Report"),
-
+    html.P(
+            "* The closer C:P Rank is to '1', generally, the more reliable the play",
+            style={
+                "fontSize": "13px",  # make it smaller
+                "fontStyle": "italic",  # italicize
+                "marginBottom": "8px",  # give a bit of breathing room
+                "color": ThemeColors.TEXT_PRIMARY
+            }
+        ),
     html.Div([
         # Left panel: the table
         html.Div(
@@ -58,7 +66,7 @@ layout = html.Div([
                     {"name": "% Diff",      "id": "pct_diff"},
                     {"name": "Avg OI",      "id": "avg_oi"},
                     {"name": "DTE",         "id": "days_to_expiry"},
-                    {"name": "Pair (C:P)",  "id": "pairedness"},
+                    {"name": "C:P Rank",  "id": "pairedness"},
                     {"name": "Final Score", "id": "final_score"},
                 ],
                 data=load_market_structure().to_dict("records"),
