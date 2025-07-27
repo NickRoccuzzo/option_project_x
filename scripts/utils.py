@@ -335,3 +335,4 @@ def strip_html(raw: str) -> str:
         return ""
     # remove any <tag>…</tag> or self‑closing <tag/>
     return re.sub(r"<[^>]*>", "", raw)
+
