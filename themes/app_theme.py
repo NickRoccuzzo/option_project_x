@@ -9,9 +9,9 @@ from typing import Any, Dict, List, Optional
 @dataclass(frozen=True)
 class ThemeColors:
     # Background colors
-    BACKGROUND_COLOR: str = "#0d0b0c"
-    PAPER_BACKGROUND_COLOR: str = "#0d0b0c"
-    ACCENT = "#1259f3"
+    BACKGROUND_COLOR: str = "#575757"
+    PAPER_BACKGROUND_COLOR: str = "#575757"
+    ACCENT = "#127bf3"
 
     # Primary text
     TEXT_PRIMARY: str = "#e8ebe8"
@@ -63,7 +63,7 @@ ACTIVE_PADDING = "0.25rem 0.5rem"
 
 # ─── PLOTLY DEFAULTS ─────────────────────────────────────────
 # PLOTLY GRAPH DIMENSIONS (utils.py/viewer.py)
-GRAPH_WIDTH: int = 950
+GRAPH_WIDTH: int = 1050
 GRAPH_HEIGHT: int = 550
 
 # Base Plotly layout template (**BASE_LAYOUT)
@@ -139,7 +139,7 @@ def finalize_fig(fig: go.Figure, revision: str = None) -> go.Figure:
         width=GRAPH_WIDTH,
         height=GRAPH_HEIGHT,
         paper_bgcolor=ThemeColors.BACKGROUND_COLOR,
-        plot_bgcolor=ThemeColors.BACKGROUND_COLOR,
+        plot_bgcolor=ThemeColors.PAPER_BACKGROUND_COLOR,
         font={"color": ThemeColors.TEXT_PRIMARY, "family": ThemeColors.FONT_FAMILY},
         transition={"duration": 250, "easing": "linear"},
         uirevision=revision
