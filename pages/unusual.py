@@ -1,4 +1,5 @@
 # File: option_project_x/pages/unusual.py
+
 import dash
 import sqlite3
 import pandas as pd
@@ -9,6 +10,7 @@ from dash import dash_table
 from dash.dash_table.Format import Format, Group, Scheme, Symbol
 
 import plotly.graph_objects as go
+
 from option_project_x.scripts.utils import make_option_chain_figure
 from option_project_x.themes.app_theme import (
     UNUSUAL_STYLE_TABLE,
@@ -58,6 +60,7 @@ def layout():
         html.H2("Unusual Volume Report"),
 
         html.Div([
+            # Left panel: search + table
             html.Div([
                 dcc.Input(
                     id='ticker-search',
@@ -74,7 +77,7 @@ def layout():
                         {'name': 'Strike',         'id': 'strike'},
                         {'name': 'Volume',         'id': 'volume'},
                         {'name': 'OI',             'id': 'openInterest'},
-                        {'name': 'DTE',            'id': 'DTE',            'type': 'numeric'},
+                        {'name': 'DTE',            'id': 'DTE', 'type': 'numeric'},
                         {
                             'name': 'Total Spent',
                             'id': 'total_spent',
@@ -95,15 +98,17 @@ def layout():
                     sort_action='native',
                     sort_mode='multi',
                     sort_by=[{'column_id': 'DTE', 'direction': 'asc'}],
-
                     style_table=UNUSUAL_STYLE_TABLE,
                     style_cell=UNUSUAL_STYLE_CELL,
                     style_cell_conditional=UNUSUAL_STYLE_CELL_CONDITIONAL,
                     style_header=UNUSUAL_STYLE_HEADER,
                     style_data_conditional=UNUSUAL_STYLE_DATA_CONDITIONAL
                 )
-            ], style={'flex': '1', 'paddingRight': '20px'}),
+            ],
+            className="panel",
+            style={'flex': '1', 'paddingRight': '20px'}),
 
+            # Right panel: preview graph
             html.Div([
                 html.H3("Ticker Preview", style={'textAlign':'center'}),
                 dcc.Graph(
@@ -111,9 +116,11 @@ def layout():
                     figure=placeholder_fig("Pick a row to see the chain"),
                     config={'displayModeBar': False}
                 )
-            ], style={'flex': '1', 'paddingLeft': '20px'})
-
-        ], style={'display': 'flex', 'alignItems': 'flex-start'}),
+            ],
+            className="panel",
+            style={'flex': '1', 'paddingLeft': '20px'})
+        ],
+        style={'display': 'flex', 'alignItems': 'flex-start'}),
 
     ], style={'padding': '20px'})
 
@@ -133,9 +140,7 @@ def update_unusual_data(ticker_search):
     return df.to_dict('records')
 
 
-
-
-# ——— New callback: preview on row-click —————
+# Preview callback
 @dash.callback(
     Output('unusual-preview-graph', 'figure'),
     Input('unusual-table', 'active_cell'),
@@ -147,13 +152,8 @@ def update_unusual_data(ticker_search):
 def preview_unusual(active_cell, rows, page_current, page_size):
     if not active_cell:
         return placeholder_fig("Pick a row to see the chain")
-
-    # Dash may give us None before pagination is fully initialized:
     page_current = page_current or 0
     page_size = page_size or 20
-
     abs_idx = page_current * page_size + active_cell['row']
     symbol = rows[abs_idx]['ticker']
-
     return make_option_chain_figure(symbol, show_unusual=True)
-

@@ -5,6 +5,7 @@ import pandas as pd
 import dash
 from dash import html, dcc, dash_table, Input, Output, State
 import plotly.graph_objects as go
+
 from option_project_x.themes.app_theme import (
     TABLE_STYLE_CELL,
     TABLE_STYLE_HEADER,
@@ -38,7 +39,7 @@ def load_market_structure():
         parse_dates=["expiration_date"]
     )
     conn.close()
-    # Format the expiration_date so instead of "2025-12-19T00:00:00", we get: '2025-12-19'
+    # Format expiration_date as YYYY‑MM‑DD
     df["expiration_date"] = df["expiration_date"].dt.strftime("%Y-%m-%d")
     return df
 
@@ -46,6 +47,7 @@ layout = html.Div([
     html.H2("Market Structure Report"),
 
     html.Div([
+        # Left panel: the table
         html.Div(
             dash_table.DataTable(
                 id="ms-table",
@@ -63,32 +65,36 @@ layout = html.Div([
                 sort_action="native",
                 filter_action="native",
                 hidden_columns=["pct_diff", "avg_oi", "days_to_expiry"],
-
                 style_table=TABLE_STYLE_TABLE,
                 style_cell=TABLE_STYLE_CELL,
                 style_header=TABLE_STYLE_HEADER,
                 style_data_conditional=TABLE_STYLE_DATA_CONDITIONAL
             ),
+            className="panel",
             style={"flex": "1", "paddingRight": "20px"}
         ),
 
+        # Right panel: the preview graph
         html.Div([
             html.H3("Ticker Preview", style={"textAlign": "center"}),
             dcc.Graph(
                 id="ms-preview-graph",
-                figure=placeholder_fig("Select a ticker on the left"),  # ← initial fig
+                figure=placeholder_fig("Select a ticker on the left"),
                 config={"displayModeBar": False}
             )
-        ], style={"flex": "1", "paddingLeft": "20px"})
-
-    ], style={
+        ],
+        className="panel",
+        style={"flex": "1", "paddingLeft": "20px"})
+    ],
+    style={
         "display": "flex",
         "flexDirection": "row",
         "alignItems": "flex-start",
         "marginTop": "20px"
-    })
+    }),
 
 ], style={"padding": "20px"})
+
 
 @dash.callback(
     Output("ms-preview-graph", "figure"),
@@ -101,12 +107,13 @@ layout = html.Div([
 def update_preview(active_cell, rows, page_current, page_size):
     if not active_cell:
         return placeholder_fig("Select a ticker on the left")
-    # Dash may give us None before pagination is fully initialized:
-    page_current = page_current or 0
-    page_size = page_size or 20  # match your table's page_size
 
-    # now compute the absolute index
-    abs_idx = page_current * page_size + active_cell['row']
-    symbol = rows[abs_idx]['symbol']
+    # pagination guard
+    page_current = page_current or 0
+    page_size = page_size or 20
+
+    # absolute index
+    abs_idx = page_current * page_size + active_cell["row"]
+    symbol = rows[abs_idx]["symbol"]
 
     return make_option_chain_figure(symbol, show_unusual=True)
