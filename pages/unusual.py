@@ -59,7 +59,7 @@ def get_unusual_report(db_path=default_db):
 def layout():
     return html.Div([
         html.P(
-            "* Further out expirations provide more reliability and higher chance of profit %",
+            "* Further out expirations provide a more reliable chance of profit %",
             style={
                 "fontSize": "13px",  # make it smaller
                 "fontStyle": "italic",  # italicize

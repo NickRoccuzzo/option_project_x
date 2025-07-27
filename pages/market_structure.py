@@ -56,7 +56,7 @@ def load_market_structure():
 layout = html.Div([
     # explanatory text
     html.P(
-        "* The closer C:P Rank is to '1', generally, the more reliable the play",
+        "* C:P Ranks closer to '1' are more ideal",
         style={
             "fontSize": "13px",
             "fontStyle": "italic",

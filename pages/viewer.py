@@ -36,14 +36,22 @@ def get_tickers():
 # Page layout
 def layout():
     return html.Div([
-        html.H2("Option Chain Viewer"),
+        html.P(
+            "Ticker Search",
+            style={
+                "fontSize": "13px",  # make it smaller
+                "fontStyle": "italic",  # italicize
+                "marginBottom": "8px",  # give a bit of breathing room
+                "color": ThemeColors.TEXT_PRIMARY
+            }
+        ),
 
         # ticker entry + flow toggle
         dcc.Input(
             id='ticker-input',
             type='text',
             value='',
-            placeholder="Type a ticker and press Enter",
+            placeholder="AAPL, TSLA, etc...",
             style={'width': '200px', 'marginBottom': '8px'}
         ),
         dcc.Checklist(
