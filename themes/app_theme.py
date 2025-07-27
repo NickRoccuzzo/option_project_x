@@ -11,16 +11,14 @@ class ThemeColors:
 
     FONT_FAMILY: str = "Arial, sans-serif"
     ACCENT = "#223538"
+    TEXT_PRIMARY: str = "#e8ebe8"
+    TEXT_ON_DARK: str = "#ffffff"
 
     # PLOTLY GRAPH COLORS
     BACKGROUND_COLOR: str = "#575757"
     PAPER_BACKGROUND_COLOR: str = "#575757"
 
-    # Primary text
-    TEXT_PRIMARY: str = "#e8ebe8"
-    TEXT_ON_DARK: str = "#ffffff"
-
-        # X-AXIS Expiry Dates Font Size
+    # X-AXIS Expiry Dates Font Size
     EXPIRATION_DATES_FONT_SIZE: int = 13
 
     # Y-AXIS2 OPEN-INTEREST Fonts & Size (OI)
