@@ -1,10 +1,30 @@
+/* Base panel styling */
 .panel {
-  border: 1px solid #444;
+  position: relative;
+  border: 1px solid #444;          /* subtle outline */
   border-radius: 4px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background-color: #111;          /* match your dark theme */
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    outline-color 0.2s ease;
 }
 
+/* Soft shadow at rest (10% lighter/more subtle) */
+.panel {
+  box-shadow: 0 1.8px 5.4px rgba(0,0,0,0.27);
+}
+
+/* Hover: lift + deeper shadow + colored outline (all 10% milder) */
 .panel:hover {
-  border-color: #777;
-  box-shadow: 0 0 8px rgba(255,255,255,0.1);
+  transform: translateY(-1.0px);                        /* lift */
+  box-shadow: 0 7.2px 14.4px rgba(0,0,0,0.45);           /* deeper shadow */
+  outline: 2px solid rgba(18,89,243,0.63);               /* softer glow */
+  outline-offset: 1.8px;                                /* slightly less offset */
+}
+
+/* When focused (for keyboard/tab), show a more accessible outline (10% subtler) */
+.panel:focus-within {
+  outline: 2px dashed rgba(18,89,243,0.72);
+  outline-offset: 1.8px;
 }
