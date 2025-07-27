@@ -221,78 +221,49 @@ def render_info(tab, n_submit, symbol):
 
 
     elif tab == 'insiders':
-
         df = get_insider_transactions(sym)
 
         if df.empty:
             return html.Div(
-
                 "No insider transactions data available",
-
                 style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'}
-
             )
 
         # 1) drop either "URL" or "URL Text" if they exist
-
         df = df.drop(columns=["URL", "URL Text", "Transaction", "Ownership"], errors="ignore")
 
         # 2) build up our conditional‐style list
-
         #    start by copying whatever you already have in INFO_BOX_TABLE
-
         base_styles = INFO_BOX_TABLE.copy()
-
         cond = base_styles.get("style_data_conditional", []).copy()
-
         cond += [
 
             # any cell in the Text column containing "Sale" → red text
-
             {
-
                 "if": {
-
                     "filter_query": '{Text} contains "Sale"',
-
                     "column_id": "Text",
-
                 },
-
                 "color": "#f54242",
-
             },
 
             # any cell in the Text column containing "Purchase" → green text
-
             {
-
                 "if": {
-
                     "filter_query": '{Text} contains "Purchase"',
-
                     "column_id": "Text",
-
                 },
-
                 "color": "#75f542",
-
             },
-
         ]
 
         base_styles["style_data_conditional"] = cond
 
         # 3) hand everything back to Dash
-
         return dash_table.DataTable(
-
             data=df.to_dict("records"),
-
             columns=[{"name": c, "id": c} for c in df.columns],
-
             **base_styles
-
         )
 
     elif tab == 'holders':
