@@ -29,14 +29,15 @@ app.layout = html.Div([
                 src="/assets/TitlePage.png",
                 style={
                     "display": "block",
-                    "margin": "0 0 20px 0",
-                    "width": "437px",
-                    "height": "67px",
+                    "margin": "0 0 0.5px 0",
+                    "maxWidth": "437px",  # never wider than this
+                    "width": "100%",  # but shrink down if needed
+                    "height": "auto",  # preserve aspect ratio
                     "cursor": "pointer"
                 }
             ),
             href="/",
-            style={"textDecoration": "none"}  # remove default link underline
+            style={"textDecoration": "none"},
         ),
         style={
             "textAlign": "left",
@@ -49,7 +50,7 @@ app.layout = html.Div([
     # Navigation directions
     html.P(
         "Select or Hold Shift + ←/→ to toggle pages",
-        style={"marginTop": 0, "marginRight": 0, "marginBottom": "12px", "marginLeft": "20px", "fontSize": "10px"}
+        style={"marginTop": 0, "marginRight": 0, "marginBottom": "9px", "marginLeft": "20px", "fontSize": "10px"}
     ),
 
     # Navigation bar (populated by callback)
