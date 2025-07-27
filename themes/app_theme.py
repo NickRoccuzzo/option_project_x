@@ -53,12 +53,12 @@ class ThemeColors:
 
 
 # ─── SPACING ────────────────────────────────────
-NAV_GAP = "1rem"
-NAV_MARGIN = "1rem"
-PAGE_PADDING = "0.8rem"
-ACTIVE_BORDER = f"2.0px solid {ThemeColors.ACCENT}"
+NAV_GAP         = "1rem"
+NAV_MARGIN      = "1rem"
+PAGE_PADDING    = "0.8rem"
+ACTIVE_BG            = ThemeColors.ACCENT
 ACTIVE_BORDER_RADIUS = "2px"
-ACTIVE_PADDING = "0.2rem 0.5rem"
+ACTIVE_PADDING       = "0.2rem 0.5rem"
 
 
 # ─── PLOTLY DEFAULTS ─────────────────────────────────────────

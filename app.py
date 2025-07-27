@@ -6,7 +6,7 @@ from dash import Dash, html, dcc, Input, Output
 from themes.app_theme import (
     ThemeColors,
     NAV_GAP, NAV_MARGIN, PAGE_PADDING,
-    ACTIVE_BORDER, ACTIVE_BORDER_RADIUS, ACTIVE_PADDING
+    ACTIVE_BG, ACTIVE_BORDER_RADIUS, ACTIVE_PADDING
 )
 
 # --- 1) Init your Dash app ---
@@ -94,7 +94,7 @@ def update_nav(pathname):
         style = base_style.copy()
         if pathname == href:
             style.update({
-                "border": ACTIVE_BORDER,
+                "backgroundColor": ACTIVE_BG,
                 "borderRadius": ACTIVE_BORDER_RADIUS,
                 "padding": ACTIVE_PADDING,
             })
