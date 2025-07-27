@@ -149,17 +149,21 @@ def update_ms_data(search_value):
 
 
 # ------------------------------------------------------------------------------
-# CALLBACK: Preview graph on row click
+# CALLBACK: Preview graph on row click or after filtering
 # ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-preview-graph", "figure"),
     Input("ms-table", "active_cell"),
-    State("ms-table", "data"),
+    Input("ms-table", "data"),  # also trigger when table data changes
     State("ms-table", "page_current"),
     State("ms-table", "page_size"),
     prevent_initial_call=True
 )
 def update_preview(active_cell, rows, page_current, page_size):
+    """
+    Update the preview graph when a row is clicked or after filtering.
+    Always uses the current rows and active_cell to pick the symbol.
+    """
     if not active_cell:
         return placeholder_fig("Select a ticker on the left")
 
