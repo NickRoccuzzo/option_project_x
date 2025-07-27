@@ -37,8 +37,8 @@ class ThemeColors:
     PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.2)"
 
     # Bar colors
-    BAR_CALL_COLOR: str = "#435744"
-    BAR_PUT_COLOR: str = "#593636"
+    BAR_CALL_COLOR: str = "#397D75"
+    BAR_PUT_COLOR: str = "#800020"
 
     # Price line
     CURRENT_PRICE_LINE_COLOR: str = "#00dbf4"
@@ -141,7 +141,7 @@ def finalize_fig(fig: go.Figure, revision: str = None) -> go.Figure:
         paper_bgcolor=ThemeColors.BACKGROUND_COLOR,
         plot_bgcolor=ThemeColors.BACKGROUND_COLOR,
         font={"color": ThemeColors.TEXT_PRIMARY, "family": ThemeColors.FONT_FAMILY},
-        transition={"duration": 1200, "easing": "back-in-out"},
+        transition={"duration": 300, "easing": "linear"},
         uirevision=revision
     )
     return fig
