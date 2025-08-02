@@ -41,7 +41,7 @@ def load_market_structure():
           pairedness,
           final_score
         FROM market_structure_report
-        ORDER BY final_score DESC
+        ORDER BY pairedness DESC, final_score DESC
         """,
         conn,
         parse_dates=["expiration_date"]
