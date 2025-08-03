@@ -36,7 +36,7 @@ class ThemeColors:
     MARKER_PUT_SYMBOL: str = "square"
         # SIZE:
     SIZE_FLOOR: int = 5
-    SIZE_PEAK: int = 500
+    SIZE_PEAK: int = 600
         # COLOR
     CALL_MARKER_TRANSPARENT: str = "rgba(38, 233, 40, 0.2)"
     PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.2)"
