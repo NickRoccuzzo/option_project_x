@@ -9,7 +9,7 @@ from themes.app_theme import (
     ACTIVE_BG, ACTIVE_BORDER_RADIUS, ACTIVE_PADDING
 )
 
-# --- 1) Init your Dash app ---
+# --- 1) Init Dash app ---
 app = Dash(
     __name__,
     use_pages=True,
