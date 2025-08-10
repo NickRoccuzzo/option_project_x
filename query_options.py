@@ -70,7 +70,7 @@ def interpret_unusualness(ratio):
 UNUSUAL_THRESHOLDS = {"5-7x", "7-10x", "10-20x", "20-40x", "40-60x", "60x"}
 
 #// used for 'market structure report' downstream, which is then used in the dash page 'market_structure.py'
-OTM_THRESHOLDS = 0.30   # -- ±30% OTM
+OTM_THRESHOLD = 0.30   # -- ±30% OTM
 
 ########################################################################################################################
 
@@ -349,7 +349,7 @@ for info in all_tickers:
             df_ms = df_ms.dropna(subset=["mid_strike"])
             df_ms["pct_diff"] = df_ms["mid_strike"] / last_price - 1
             # filter ±30% only if it exists in the first place:
-            df_ms = df_ms[df_ms["pct_diff"].abs() >= OTM_THRESHOLDS]
+            df_ms = df_ms[df_ms["pct_diff"].abs() >= OTM_THRESHOLD]
         except Exception:
             # couldn't get price → nothing to process for this ticker
             df_ms = df_ms.iloc[0:0]
