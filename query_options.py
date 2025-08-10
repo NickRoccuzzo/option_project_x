@@ -39,32 +39,26 @@ logger = logging.getLogger(__name__)
 def safe_divide(n: float, d: float) -> float:
     return n / d if d and not np.isnan(d) else 0.0
 
-#// gives ranks&labels to to describe the volume > OI ratio of particular option contracts
-def interpret_unusualness(ratio):
-    if np.isnan(ratio) or ratio == 0:
-        return "Unranked"
-    if np.isinf(ratio):
-        return "Inf Rank"
-    if ratio <= 2.0:
+#// Uses the 'BINS' array to gives ranks&labels to describe the volume > OI ratio of particular option contracts
+BINS = [
+    (float("inf"), "60x"),
+    (60.0,         "40-60x"),
+    (40.0,         "20-40x"),
+    (20.0,         "10-20x"),
+    (10.0,         "7-10x"),
+    (7.0,          "5-7x"),
+    (5.0,          "unranked"),
+    (0.0,          "unranked"),
+]
+
+def interpret_unusualness(ratio: float) -> str:
+    if ratio is None or np.isnan(ratio) or ratio <= 0:
         return "unranked"
-    elif ratio <= 3.0:
-        return "unranked"
-    elif ratio <= 4.0:
-        return "unranked"
-    elif ratio <= 5.0:
-        return "4-5x"
-    elif ratio <= 7.0:
-        return "5-7x"
-    elif ratio <= 10.0:
-        return "7-10x"
-    elif ratio <= 20.0:
-        return "10-20x"
-    elif ratio <= 40.0:
-        return "20-40x"
-    elif ratio <= 60.0:
-        return "40-60x"
-    else:
-        return "60x"
+    for thr, label in BINS:
+        if ratio > thr:
+            continue
+        return label
+    return "unranked"
 
 #// used for 'unusual volume report' downstream, which is then used in the dash page 'unusual.py'
 UNUSUAL_THRESHOLDS = {"5-7x", "7-10x", "10-20x", "20-40x", "40-60x", "60x"}
