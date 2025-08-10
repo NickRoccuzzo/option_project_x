@@ -37,28 +37,34 @@ logger = logging.getLogger(__name__)
 
 #// Divide-against-zero-helper
 def safe_divide(n: float, d: float) -> float:
-    return n / d if d and not np.isnan(d) else 0.0
+    if n is None or d is None or d == 0 or np.isnan(n) or np.isnan(d):
+        return 0.0
+    return n / d
 
-#// Uses the 'BINS' array to gives ranks&labels to describe the volume > OI ratio of particular option contracts
-BINS = [
-    (float("inf"), "60x"),
-    (60.0,         "40-60x"),
-    (40.0,         "20-40x"),
-    (20.0,         "10-20x"),
-    (10.0,         "7-10x"),
-    (7.0,          "5-7x"),
-    (5.0,          "unranked"),
-    (0.0,          "unranked"),
-]
-
-def interpret_unusualness(ratio: float) -> str:
-    if ratio is None or np.isnan(ratio) or ratio <= 0:
+#// gives ranks&labels to describe the volume > OI ratio of particular option contracts
+def interpret_unusualness(r: float) -> str:
+    # treat non-finite or non-positive as not unusual
+    if r is None or not np.isfinite(r) or r <= 0:
         return "unranked"
-    for thr, label in BINS:
-        if ratio > thr:
-            continue
-        return label
-    return "unranked"
+    if r <= 2.0:
+        return "unranked"
+    if r <= 3.0:
+        return "unranked"
+    if r <= 4.0:
+        return "unranked"
+    if r <= 5.0:
+        return "4-5x"
+    if r <= 7.0:
+        return "5-7x"
+    if r <= 10.0:
+        return "7-10x"
+    if r <= 20.0:
+        return "10-20x"
+    if r <= 40.0:
+        return "20-40x"
+    if r <= 60.0:
+        return "40-60x"
+    return "60x"
 
 #// used for 'unusual volume report' downstream, which is then used in the dash page 'unusual.py'
 UNUSUAL_THRESHOLDS = {"5-7x", "7-10x", "10-20x", "20-40x", "40-60x", "60x"}
@@ -136,8 +142,8 @@ def pull_option_chain(ticker, expiration_date):
         put_total_spent = 0
 
         # SUM of option chains 'volume'
-    call_options_volume_sum = calls.volume.sum()
-    put_options_volume_sum = puts.volume.sum()
+    call_options_volume_sum = int(calls["volume"].sum())
+    put_options_volume_sum = int(puts["volume"].sum())
 
         # 'Unusual Volume' section
     top_call_volume_to_oi = safe_divide(call_contract_with_largest_volume[1], call_contract_with_largest_volume[2])
@@ -175,8 +181,8 @@ def pull_option_chain(ticker, expiration_date):
         # Volume
         "call_with_the_largest_volume": to_py_tuple(call_contract_with_largest_volume),
         "put_with_the_largest_volume": to_py_tuple(put_contract_with_largest_volume),
-        "call_options_volume_sum": float(call_options_volume_sum),
-        "put_options_volume_sum": float(put_options_volume_sum),
+        "call_options_volume_sum": call_options_volume_sum,
+        "put_options_volume_sum": put_options_volume_sum,
         # Unusual Report
         "call_unusualness": interpret_unusualness(unusual_call),
         "put_unusualness": interpret_unusualness(unusual_put),
