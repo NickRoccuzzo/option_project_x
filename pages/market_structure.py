@@ -66,8 +66,21 @@ layout = html.Div([
     ),
 
     html.Div([
-        # Left panel: search input + table
+        # Left panel: filters + table
         html.Div([
+            # NEW: Month flags (dynamic YYYY-MM checklist)
+            html.Div([
+                html.Span("Quick month filter:", style={"fontSize": "12px", "marginRight": "8px"}),
+                dcc.Checklist(
+                    id="ms-month-checklist",
+                    options=[],   # populated by callback
+                    value=[],     # none selected = show all
+                    inline=True,
+                    inputStyle={"marginRight": "6px"},
+                    style={"display": "flex", "flexWrap": "wrap", "gap": "8px", "fontSize": "12px"}
+                )
+            ], style={"marginBottom": "8px"}),
+
             dcc.Input(
                 id="ms-search",
                 type="text",
@@ -87,7 +100,7 @@ layout = html.Div([
                     {"name": "C:P Rank",    "id": "pairedness"},
                     {"name": "Final Score", "id": "final_score"},
                 ],
-                data=[],                 # will be populated via callback
+                data=[],                 # populated via callback
                 page_size=20,
                 sort_action="native",
                 # remove the built-in filter row
@@ -130,21 +143,56 @@ layout = html.Div([
 
 
 # ------------------------------------------------------------------------------
-# CALLBACK: Populate & filter the market-structure table
+# NEW CALLBACK: Build month flag options based on current search
+# ------------------------------------------------------------------------------
+@dash.callback(
+    Output("ms-month-checklist", "options"),
+    Output("ms-month-checklist", "value"),
+    Input("ms-search", "value"),
+    State("ms-month-checklist", "value")
+)
+def populate_month_flags(search_value, selected_months):
+    df = load_market_structure()
+    if search_value:
+        term = (search_value or "").strip().upper()
+        df = df[df["symbol"].str.upper().str.contains(term)]
+
+    # expiration_date is YYYY-MM-DD string; derive YYYY-MM
+    df["expiry_month"] = df["expiration_date"].str[:7]
+    months = sorted(df["expiry_month"].unique())
+
+    options = [{"label": m, "value": m} for m in months]
+    # keep only months that still exist after search filtering
+    selected = [m for m in (selected_months or []) if m in months]
+    return options, selected
+
+
+# ------------------------------------------------------------------------------
+# CALLBACK: Populate & filter the market-structure table (search + months)
 # ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-table", "data"),
-    Input("ms-search", "value")
+    Input("ms-search", "value"),
+    Input("ms-month-checklist", "value"),
 )
-def update_ms_data(search_value):
+def update_ms_data(search_value, selected_months):
     """
-    Load the full market structure DataFrame, then filter
-    by the search_value (case-insensitive) if provided.
+    Load the full market structure DataFrame, then filter by:
+      1) search_value (case-insensitive on symbol), and
+      2) selected YYYY-MM months from the checklist.
+    Sorting remains whatever the table uses (native).
     """
     df = load_market_structure()
+
     if search_value:
-        term = search_value.strip().upper()
+        term = (search_value or "").strip().upper()
         df = df[df["symbol"].str.upper().str.contains(term)]
+
+    if selected_months:
+        df["expiry_month"] = df["expiration_date"].str[:7]
+        df = df[df["expiry_month"].isin(selected_months)]
+        df = df.drop(columns=["expiry_month"], errors="ignore")
+
     return df.to_dict("records")
 
 
@@ -164,12 +212,18 @@ def update_preview(active_cell, rows, page_current, page_size):
     Update the preview graph when a row is clicked or after filtering.
     Always uses the current rows and active_cell to pick the symbol.
     """
-    if not active_cell:
+    if not active_cell or not rows:
         return placeholder_fig("Select a ticker on the left")
 
     page_current = page_current or 0
     page_size = page_size or 20
-    abs_idx = page_current * page_size + active_cell["row"]
-    symbol = rows[abs_idx]["symbol"]
+    abs_idx = page_current * page_size + active_cell.get("row", 0)
+
+    if abs_idx < 0 or abs_idx >= len(rows):
+        return placeholder_fig("Select a ticker on the left")
+
+    symbol = rows[abs_idx].get("symbol")
+    if not symbol:
+        return placeholder_fig("Select a ticker on the left")
 
     return make_option_chain_figure(symbol, show_unusual=True)
