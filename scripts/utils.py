@@ -301,7 +301,7 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
     # colored % span (green/red/gray)
     price_html = ""
     if last_price is not None:
-        price_html = f"Price: ${last_price:,.2f}"
+        price_html = f"${last_price:,.2f}"
         if chg_pct is not None:
             if chg_pct > 0:
                 pct_color = ThemeColors.POSITIVE_COLOR
