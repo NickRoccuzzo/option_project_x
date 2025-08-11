@@ -8,6 +8,7 @@ import yfinance as yf
 import plotly.graph_objects as go
 from option_project_x.themes.app_theme import ThemeColors, finalize_fig, build_option_chain_layout, BASE_LAYOUT
 from pathlib import Path
+from html import escape
 
 # Path to your SQLite DB
 SQLITE_DB_PATH = 'options.db'
@@ -90,6 +91,53 @@ def get_unusual_volume(symbol):
     return df
 
 
+def get_last_price_and_change(symbol: str):
+    """
+    Returns (last_price, previous_close, change_abs, change_pct).
+    Prefers regular-market pair; falls back to history; snaps micro moves to 0.00%.
+    """
+    symbol = (symbol or "").upper().strip()
+    tkr = yf.Ticker(symbol)
+    last = prev = None
+
+    # Prefer REGULAR market pair first for consistency
+    try:
+        fi = getattr(tkr, "fast_info", {}) or {}
+        last = next((float(fi[k]) for k in (
+            "regular_market_price", "regularMarketPrice", "last_price"
+        ) if fi.get(k) is not None), last)
+        prev = next((float(fi[k]) for k in (
+            "regular_market_previous_close", "regularMarketPreviousClose", "previous_close", "previousClose"
+        ) if fi.get(k) is not None), prev)
+    except Exception:
+        pass
+
+    # Fallback to recent history if needed
+    try:
+        if last is None or prev is None:
+            hist = tkr.history(period="5d")
+            closes = hist.get("Close")
+            if closes is not None:
+                closes = closes.dropna()
+                if last is None and len(closes) >= 1:
+                    last = float(closes.iloc[-1])
+                if prev is None and len(closes) >= 2:
+                    prev = float(closes.iloc[-2])
+    except Exception:
+        pass
+
+    change_abs = change_pct = None
+    if last is not None and prev is not None and prev != 0:
+        change_abs = last - prev
+        raw_pct = (change_abs / prev) * 100.0
+        # Snap tiny float residue (e.g., 0.0049%) to 0.00%
+        if abs(raw_pct) < 0.005:
+            raw_pct = 0.0
+        change_pct = round(raw_pct, 2)
+
+    return last, prev, change_abs, change_pct
+
+
 def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figure:
     """
     Build and return the Plotly Figure for a given ticker,
@@ -99,16 +147,21 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
     if not symbol or symbol not in get_tickers():
         return go.Figure()
 
-    # Fetch last price via yfinance
-    ticker_obj = yf.Ticker(symbol)
-    try:
-        last_price = ticker_obj.fast_info['last_price']
-    except Exception:
-        hist = ticker_obj.history(period='1d')
-        last_price = hist['Close'].iloc[-1] if not hist.empty else None
+    # Robust last/prev and daily change
+    last_price, prev_close, chg_abs, chg_pct = get_last_price_and_change(symbol)
 
     # Load data
     df = get_option_data(symbol)
+    if df.empty:
+        # still give a nice titled, themed empty figure
+        fig = go.Figure()
+        labels, idx = [], []
+        full_name = get_full_name(symbol)
+        fig.update_layout(**build_option_chain_layout(
+            symbol=symbol, full_name=full_name, last_price=None, idx=idx, labels=labels
+        ))
+        finalize_fig(fig)
+        return fig
     labels = df['expiration_date'].dt.strftime('%Y-%m-%d').tolist()
     idx = np.arange(len(df))
 
@@ -123,13 +176,13 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
         call_norm = put_norm = np.zeros(len(df))
 
     call_sizes = ThemeColors.SIZE_FLOOR + call_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
-    put_sizes = ThemeColors.SIZE_FLOOR + put_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
+    put_sizes  = ThemeColors.SIZE_FLOOR + put_norm  * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
 
     # Build traces
     fig = go.Figure([
         go.Scatter(
             x=idx, y=df['call_strike_OI'], mode='markers+lines', name='Call Strike',
-            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.7),  # ← explicit line styling
+            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.7),
             marker=dict(
                 size=call_sizes,
                 symbol=ThemeColors.MARKER_CALL_SYMBOL,
@@ -163,8 +216,18 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
         )
     ])
 
-    # Last price line
+    # Last price line + daily % change label (green/red)
     if last_price is not None:
+        if chg_pct is not None:
+            label = f"Last: ${last_price:,.2f} ({chg_pct:+.2f}%)"
+            ann_color = (
+                ThemeColors.POSITIVE_COLOR if (chg_abs is not None and chg_abs >= 0)
+                else ThemeColors.NEGATIVE_COLOR
+            )
+        else:
+            label = f"Last: ${last_price:,.2f}"
+            ann_color = ThemeColors.TEXT_PRIMARY
+
         fig.add_hline(
             y=last_price,
             line=dict(color=ThemeColors.CURRENT_PRICE_LINE_COLOR, dash='dash'),
@@ -187,14 +250,16 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
                 ay = -30 if is_call else 30
                 border = ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
                 fig.add_annotation(
-                    x=pos_map[key], y=row['strike'], text=f"${row['strike']} {row['side'].title()} x{row['volume']}",
+                    x=pos_map[key], y=row['strike'],
+                    text=f"${row['strike']} {row['side'].title()} x{row['volume']}",
                     showarrow=True, arrowhead=2, ax=0, ay=ay,
                     bgcolor=ThemeColors.ANNOTATION_BG,
                     bordercolor=border, borderwidth=2,
                     font=dict(size=ThemeColors.ANNOTATION_FONT_SIZE, color=ThemeColors.TEXT_ON_DARK)
                 )
                 count += 1
-        # Highlight points
+
+        # Highlight the annotated points
         for _, row in uv.iterrows():
             key = row['expiration_date'].strftime('%Y-%m-%d')
             if key in pos_map:
@@ -202,23 +267,62 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False) -> go.Figu
                 fig.add_trace(
                     go.Scatter(
                         x=[pos], y=[row['strike']], mode='markers', showlegend=False,
-                        marker=dict(size=20, symbol='circle', color=ThemeColors.POSITIVE_COLOR if row['side'].lower()=='call' else ThemeColors.NEGATIVE_COLOR,
-                                    line=dict(width=2, color=ThemeColors.TEXT_ON_DARK)),
-                        hovertemplate='Strike: $%{y:.2f}<br>Date: '+key+'<br>Vol: '+str(row['volume'])+'<extra></extra>'
+                        marker=dict(
+                            size=20, symbol='circle',
+                            color=ThemeColors.POSITIVE_COLOR if row['side'].lower() == 'call'
+                                  else ThemeColors.NEGATIVE_COLOR,
+                            line=dict(width=2, color=ThemeColors.TEXT_ON_DARK)
+                        ),
+                        hovertemplate='Strike: $%{y:.2f}<br>Date: ' + key +
+                                      '<br>Vol: ' + str(row['volume']) + '<extra></extra>'
                     )
                 )
 
-# ALWAYS apply the theme layout & return
+    # ALWAYS apply the theme layout & return
     full_name = get_full_name(symbol)
     fig.update_layout(**build_option_chain_layout(
         symbol=symbol,
         full_name=full_name,
-        last_price=last_price,
+        last_price=last_price,  # dotted line stays simple
         idx=list(idx),
         labels=labels
     ))
+
+    # Build colored % span for the title
+    safe_name = escape(full_name)
+
+    # tweak these if you want different sizes
+    TICKER_SIZE_PX = 22
+    NAME_SIZE_PX = 14
+
+    ticker_html = f"<span style='font-weight:800; font-size:{TICKER_SIZE_PX}px'>{symbol}</span>"
+    name_html = f"<span style='font-style:italic; font-size:{NAME_SIZE_PX}px'>{safe_name}</span>"
+
+    # colored % span (green/red/gray)
+    price_html = ""
+    if last_price is not None:
+        price_html = f"Price: ${last_price:,.2f}"
+        if chg_pct is not None:
+            if chg_pct > 0:
+                pct_color = ThemeColors.POSITIVE_COLOR
+            elif chg_pct < 0:
+                pct_color = ThemeColors.NEGATIVE_COLOR
+            else:
+                pct_color = ThemeColors.TEXT_PRIMARY
+            pct_html = f"<span style='color:{pct_color}'>{chg_pct:+.2f}%</span>"
+            price_html = f"{price_html} ({pct_html})"
+
+    # compose final title
+    title_html = f"{ticker_html} | {name_html}" + (f" | {price_html}" if price_html else "")
+
+    # keep your existing title styling, just swap the text
+    current_title = (fig.layout.title.to_plotly_json() if fig.layout.title else {})
+    fig.update_layout(title={**current_title, "text": title_html})
+    # -----------------------------------------------
+
     finalize_fig(fig)
     return fig
+
 
 def get_top_news(symbol: str) -> list[dict]:
     """Return up to 10 news items for `symbol`."""
