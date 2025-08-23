@@ -6829,20 +6829,27 @@
     { "symbol": "SH",    "full_name": "ProShares Short S&P500 -1x Shares" },
     { "symbol": "PSQ",   "full_name": "ProShares Short QQQ -1x Shares" },
     { "symbol": "QID",   "full_name": "ProShares UltraShort QQQ -2x Shares" },
+    { "symbol": "QLD",   "full_name": "ProShares Ultra QQQ" },
     { "symbol": "SDS",   "full_name": "ProShares UltraShort S&P500 -2x Shares" },
-    { "symbol": "BITO",  "full_name": "ProShares Bitcoin ETF" }
+    { "symbol": "BITO",  "full_name": "ProShares Bitcoin ETF" },
+    { "symbol": "UVXY",  "full_name": "ProShares Ultra VIX Short-Term Futures ETF"},
+    { "symbol": "UPRO",  "full_name": "ProShares UltraPro S&P 500 ETF"},
+    { "symbol": "SPXU",  "full_name": "ProShares UltraPro Short S&P 500 ETF"}
   ],
   "iShares": [
     { "symbol": "IBIT",  "full_name": "iShares Bitcoin Trust Beneficial Interest" },
+    { "symbol": "IWM",  "full_name": "iShares Russell 2000 ETF" },
     { "symbol": "INDA",  "full_name": "iShares MSCI India ETF" },
     { "symbol": "FXI",   "full_name": "iShares FTSE China Large-Cap ETF" },
     { "symbol": "EWZ",   "full_name": "iShares MSCI Brazil ETF" },
     { "symbol": "EEM",   "full_name": "iShares MSCI Emerging Markets ETF" },
+    { "symbol": "ETHA",   "full_name": "iShares Ethereum Trust ETF" },
     { "symbol": "HYG",   "full_name": "iShares iBoxx USD High Yield Corporate Bond ETF" },
     { "symbol": "TLT",   "full_name": "iShares 20+ Year Treasury Bond ETF" },
     { "symbol": "SLV",   "full_name": "iShares Silver Trust" },
     { "symbol": "LQD",   "full_name": "iShares iBoxx USD Investment Grade Corporate Bond ETF" },
     { "symbol": "IAU",   "full_name": "iShares Gold Trust" },
+    { "symbol": "IVV",   "full_name": "iShares Core S&P 500 ETF" },
     { "symbol": "GOVT",  "full_name": "iShares U.S. Treasury Bond ETF" },
     { "symbol": "IYR",   "full_name": "iShares U.S. Real Estate ETF" },
     { "symbol": "IEMG",  "full_name": "iShares Core MSCI Emerging Markets ETF" },
@@ -6853,7 +6860,10 @@
     { "symbol": "VEA",   "full_name": "Vanguard FTSE Developed Markets ETF" },
     { "symbol": "VWO",   "full_name": "Vanguard FTSE Emerging Markets ETF" },
     { "symbol": "VUG",   "full_name": "Vanguard Growth ETF" },
+    { "symbol": "VOO",   "full_name": "Vanguard S&P 500 ETF" },
+    { "symbol": "VTI",   "full_name": "Vanguard Total Stock Market ETF" },
     { "symbol": "VTV",   "full_name": "Vanguard Value ETF" },
+    { "symbol": "VGK",   "full_name": "Vanguard FTSE Europe ETF" },
     { "symbol": "BND",   "full_name": "Vanguard Total Bond Market ETF" }
   ],
   "Schwab": [
@@ -6861,6 +6871,7 @@
     { "symbol": "SCHG",  "full_name": "Schwab US Large-Cap Growth ETF" },
     { "symbol": "SCHV",  "full_name": "Schwab US Large-Cap Value ETF" },
     { "symbol": "SCHA",  "full_name": "Schwab U.S. Small-Cap ETF" },
+    { "symbol": "SCHF",  "full_name": "Schwab International Equity ETF" },
     { "symbol": "SCHH",  "full_name": "Schwab U.S. REIT ETF" }
   ],
   "SPDR": [
@@ -6869,7 +6880,6 @@
     { "symbol": "SPEM",  "full_name": "SPDR Portfolio Emerging Markets ETF" },
     { "symbol": "SPYV",  "full_name": "SPDR Portfolio S&P 500 Value ETF" },
     { "symbol": "SPYG",  "full_name": "SPDR Portfolio S&P 500 Growth ETF" },
-    { "symbol": "VGK",   "full_name": "Vanguard FTSE Europe ETF" },
     { "symbol": "XLE",   "full_name": "The Energy Select Sector SPDR Fund" },
     { "symbol": "XLF",   "full_name": "Financial Select Sector SPDR" },
     { "symbol": "KRE",   "full_name": "SPDR S&P Regional Banking ETF" },
@@ -6894,6 +6904,12 @@
     { "symbol": "MSTU",  "full_name": "T‑Rex 2X Long MSTR Daily Target ETF" },
     { "symbol": "TSLZ",  "full_name": "T‑Rex 2X Inverse Tesla Daily Target ETF" }
   ],
+  "Grayscale": [
+    { "symbol": "ETHE",   "full_name": "Grayscale Ethereum Trust ETF" },
+    { "symbol": "ETH",   "full_name": "Grayscale Ethereum Mini Trust ETF" },
+    { "symbol": "GBTC",   "full_name": "Grayscale Bitcoin Trust ETF" },
+    { "symbol": "BTC",   "full_name": "Grayscale Bitcoin Mini Trust ETF" }
+  ],
   "Fidelity": [
     { "symbol": "FENY",  "full_name": "Fidelity MSCI Energy Index ETF" },
     { "symbol": "FETH",  "full_name": "Fidelity Ethereum Fund Beneficial Interest" },
@@ -6901,7 +6917,10 @@
     { "symbol": "JEPI",  "full_name": "JPMorgan Equity Premium Income ETF" }
   ],
   "VanEck": [
-    { "symbol": "SMH",   "full_name": "VanEck Semiconductor ETF" }
+    { "symbol": "SMH",   "full_name": "VanEck Semiconductor ETF" },
+    { "symbol": "GDX",   "full_name": "VanEck Gold Miners ETF" },
+    { "symbol": "GDXJ",   "full_name": "VanEck Junior Gold Miners ETF" },
+    { "symbol": "GDXJ",   "full_name": "VanEck Junior Gold Miners ETF" }
   ],
   "Amplify": [
     { "symbol": "SILJ",  "full_name": "Amplify Junior Silver Miners ETF" }
@@ -6909,6 +6928,8 @@
   "Invesco": [
     { "symbol": "QQQ",   "full_name": "Invesco QQQ Trust Series 1" },
     { "symbol": "RSP",   "full_name": "Invesco S&P 500 Equal Weight ETF" },
+    { "symbol": "SPMO",   "full_name": "Invesco S&P 500 Momentum ETF" },
+    { "symbol": "SPLV",   "full_name": "Invesco S&P 500 Low Volatility ETF" },
     { "symbol": "PGX",   "full_name": "Invesco Preferred ETF" },
     { "symbol": "PDBC",  "full_name": "Invesco Optimum Yield Diversified Commodity Strategy No K-1 ETF" },
     { "symbol": "BKLN",  "full_name": "Invesco Senior Loan ETF" }

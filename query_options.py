@@ -396,4 +396,4 @@ for info in all_tickers:
             upsert_market_structure([ms_row])
 
     logger.info(f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual")
-    time.sleep(0.86)
+    time.sleep(0.72)
