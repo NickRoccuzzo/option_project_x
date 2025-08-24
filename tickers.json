@@ -6813,8 +6813,8 @@
   "Direxion": [
     { "symbol": "SOXS",  "full_name": "Direxion Daily Semiconductor Bear 3X Shares" },
     { "symbol": "TSLL",  "full_name": "Direxion Daily TSLA Bull 2X Shares" },
-    { "symbol": "TSLZ",  "full_name": "T‑Rex 2X Inverse Tesla Daily Target ETF" },
     { "symbol": "SOXL",  "full_name": "Direxion Daily Semiconductor Bull 3X Shares" },
+    { "symbol": "SPXL",  "full_name": "Direxion Daily S&P 500 Bull 3x Shares" },
     { "symbol": "SPXS",  "full_name": "Direxion Daily S&P 500 Bear -3X Shares" },
     { "symbol": "TSLS",  "full_name": "Direxion Daily TSLA Bear 1X Shares" },
     { "symbol": "NVDD",  "full_name": "Direxion Daily NVDA Bear 1X Shares" },
@@ -6876,20 +6876,28 @@
   ],
   "SPDR": [
     { "symbol": "SPY",   "full_name": "SPDR S&P 500 ETF Trust" },
-    { "symbol": "SPXL",  "full_name": "Direxion Daily S&P 500 Bull 3x Shares" },
     { "symbol": "SPEM",  "full_name": "SPDR Portfolio Emerging Markets ETF" },
     { "symbol": "SPYV",  "full_name": "SPDR Portfolio S&P 500 Value ETF" },
     { "symbol": "SPYG",  "full_name": "SPDR Portfolio S&P 500 Growth ETF" },
+    { "symbol": "KRE",   "full_name": "SPDR S&P Regional Banking ETF" },
+    { "symbol": "GLD",   "full_name": "SPDR Gold Shares ETF" },
     { "symbol": "XLE",   "full_name": "The Energy Select Sector SPDR Fund" },
     { "symbol": "XLF",   "full_name": "Financial Select Sector SPDR" },
-    { "symbol": "KRE",   "full_name": "SPDR S&P Regional Banking ETF" },
     { "symbol": "XLK",   "full_name": "Technology Select Sector SPDR ETF" },
-    { "symbol": "GLD",   "full_name": "SPDR Gold Shares ETF" }
+    { "symbol": "XLU",   "full_name": "Utilities Select Sector SPDR ETF" },
+    { "symbol": "XLRE",   "full_name": "Real Estate Select Sector SPDR ETF" },
+    { "symbol": "XLB",   "full_name": "Materials Select Sector SPDR ETF" },
+    { "symbol": "XLI",   "full_name": "Industrials Select Sector SPDR ETF" },
+    { "symbol": "XLV",   "full_name": "Health Care Select Sector SPDR ETF" },
+    { "symbol": "XLP",   "full_name": "Consumer Staples Select Sector SPDR ETF" },
+    { "symbol": "XLY",   "full_name": "Consumer Discretionary Select Sector SPDR ETF" },
+    { "symbol": "XLC",   "full_name": "Communication Services Select Sector SPDR ETF" }
   ],
   "GraniteShares": [
     { "symbol": "CONI",  "full_name": "GraniteShares 2x Short COIN Daily ETF" },
     { "symbol": "AMDL",  "full_name": "GraniteShares 2x Long AMD Daily ETF" },
-    { "symbol": "NVD",   "full_name": "GraniteShares 2x Short NVDA Daily ETF" }
+    { "symbol": "NVD",   "full_name": "GraniteShares 2x Short NVDA Daily ETF" },
+    { "symbol": "NVDL",   "full_name": "GraniteShares ETF Trust GraniteShares 2x Long NVDA Daily ETF" }
   ],
   "KraneShares": [
     { "symbol": "KWEB",  "full_name": "KraneShares CSI China Internet ETF" }
@@ -6902,6 +6910,8 @@
   ],
   "T‑Rex": [
     { "symbol": "MSTU",  "full_name": "T‑Rex 2X Long MSTR Daily Target ETF" },
+    { "symbol": "MSTZ",  "full_name": "T-Rex 2X Inverse MSTR Daily Target ETF" },
+    { "symbol": "TSLT",  "full_name": "T-REX 2X Long Tesla Daily Target ETF" },
     { "symbol": "TSLZ",  "full_name": "T‑Rex 2X Inverse Tesla Daily Target ETF" }
   ],
   "Grayscale": [
