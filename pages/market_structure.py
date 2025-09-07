@@ -25,7 +25,9 @@ def load_market_structure():
     """
     Query the market_structure_report table and return a DataFrame
     with formatted dates and sorted by final_score descending.
-    Also normalizes 'structure' so conditional styling matches reliably.
+    Also:
+      - normalizes 'structure' (BULLISH/BEARISH) for reliable styling
+      - computes a dense rank (1..N) over final_score and exposes 'final_rank' like '1/N'
     """
     conn = sqlite3.connect(SQLITE_DB_PATH)
     df = pd.read_sql_query(
@@ -58,6 +60,14 @@ def load_market_structure():
             .str.strip()
             .str.upper()
         )
+
+    # Compute global dense rank on final_score (highest score = rank 1)
+    total_n = len(df)
+    if total_n:
+        ranks = df["final_score"].rank(ascending=False, method="dense").astype(int)
+        df["final_rank"] = ranks.astype(str) + f"/{total_n}"
+    else:
+        df["final_rank"] = ""
 
     return df
 
@@ -161,12 +171,15 @@ layout = html.Div([
                     {"name": "Avg OI", "id": "avg_oi"},
                     {"name": "DTE", "id": "days_to_expiry"},
                     {"name": "C:P Rank", "id": "pairedness"},
+                    # Keep final_score present but hidden (so style/filter can use it)
                     {"name": "Final Score", "id": "final_score"},
+                    # New visible rank column
+                    {"name": "Rank", "id": "final_rank"},
                 ],
                 data=[],
                 page_size=20,
                 sort_action="native",
-                hidden_columns=["pct_diff", "avg_oi", "days_to_expiry"],
+                hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score"],
                 style_table=TABLE_STYLE_TABLE,
                 style_cell={
                     **TABLE_STYLE_CELL,
@@ -321,6 +334,7 @@ def update_ms_data(search_value, selected_months):
 def update_preview(active_cell, rows, page_current, page_size):
     """
     Update the preview graph when a row is clicked, highlighting the selected expiration date.
+    Ensures the figure always re-autoscales to fit the new data.
     """
     if not active_cell or not rows:
         return placeholder_fig("Select a ticker on the left")
@@ -335,12 +349,23 @@ def update_preview(active_cell, rows, page_current, page_size):
     row_data = rows[abs_idx]
     symbol = row_data.get("symbol")
     expiration_date = row_data.get("expiration_date")  # YYYY-MM-DD
+    highlight_structure = (row_data.get("structure") or "").strip().upper()
 
     if not symbol:
         return placeholder_fig("Select a ticker on the left")
 
-    return make_option_chain_figure(
+    # Build the figure (structure-aware shading)
+    fig = make_option_chain_figure(
         symbol=symbol,
         show_unusual=True,
-        highlight_expiry=expiration_date
+        highlight_expiry=expiration_date,
+        highlight_structure=highlight_structure
     )
+
+    # --- Force fresh autoscale (prevents "sticky" zoom) ---
+    fig.update_layout(uirevision=None, autosize=True)
+    fig.update_xaxes(autorange=True)
+    fig.update_yaxes(autorange=True)
+    fig.update_layout(yaxis2=dict(autorange=True))
+
+    return fig

@@ -138,20 +138,23 @@ def get_last_price_and_change(symbol: str):
     return last, prev, change_abs, change_pct
 
 
-# Enhanced version of make_option_chain_figure with expiration date highlighting
-# Add this enhanced function to your option_project_x/scripts/utils.py
-
-def make_option_chain_figure(symbol: str, show_unusual: bool = False, highlight_expiry: str = None) -> go.Figure:
+# ─── make_option_chain_figure (structure-colored highlight) ─────────────────────────
+def make_option_chain_figure(
+    *,
+    symbol: str,
+    show_unusual: bool = False,
+    highlight_expiry: str | None = None,     # YYYY-MM-DD
+    highlight_structure: str | None = None   # "BULLISH" | "BEARISH" | None
+) -> go.Figure:
     """
-    Build and return the Plotly Figure for a given ticker,
-    optionally overlaying up to 5 unusual‐volume annotations.
-
-    Args:
-        symbol: Stock ticker symbol
-        show_unusual: Whether to show unusual volume annotations
-        highlight_expiry: Expiration date to highlight (YYYY-MM-DD format)
+    Build and return the Plotly Figure for a given ticker.
+    Optionally overlays up to 5 unusual-volume annotations, and
+    subtly shades the selected expiration. The shade is:
+      - green for BULLISH
+      - red for BEARISH
+      - (fallback) faint purple if structure unknown
     """
-    symbol = symbol.strip().upper()
+    symbol = (symbol or "").strip().upper()
     if not symbol or symbol not in get_tickers():
         return go.Figure()
 
@@ -161,7 +164,6 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False, highlight_
     # Load data
     df = get_option_data(symbol)
     if df.empty:
-        # still give a nice titled, themed empty figure
         fig = go.Figure()
         labels, idx = [], []
         full_name = get_full_name(symbol)
@@ -233,116 +235,29 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False, highlight_
         )
     ])
 
-    # HIGHLIGHT EXPIRATION DATE - Add this before the last price line
-    # HIGHLIGHT EXPIRATION DATE - Subtle version
+    # HIGHLIGHT EXPIRATION DATE — subtle colored band only (no icons/symbols)
     if highlight_idx is not None:
-        # Add subtle vertical line at the highlighted expiration
-        fig.add_vline(
-            x=highlight_idx,
-            line=dict(
-                color='rgba(138, 43, 226, 0.8)',  # Purple with transparency
-                width=3,  # Slightly thicker for shadow effect
-                dash='dash'  # Dashed line
-            ),
-            annotation_text=f"🔮 {highlight_expiry}",  # Crystal ball emoji for mystical feel
-            annotation_position="top",
-            annotation_font_color='#8A2BE2',  # BlueViolet
-            annotation_font_size=11,
-            annotation_bgcolor='rgba(75, 0, 130, 0.15)',  # Indigo background with transparency
-            annotation_bordercolor='#8A2BE2',
-            annotation_borderwidth=2
-        )
+        # Determine shade by structure (fallback to gentle purple)
+        structure = (highlight_structure or "").strip().upper()
+        shade = {
+            "BULLISH": "rgba(50, 168, 82, 0.16)",   # green ~16% opacity
+            "BEARISH": "rgba(222, 53, 87, 0.16)",   # red   ~16% opacity
+        }.get(structure, "rgba(138, 43, 226, 0.12)")  # fallback subtle purple
 
-        # Add subtle highlighted background region for this expiry with shadow effect
         fig.add_vrect(
             x0=highlight_idx - 0.5,
             x1=highlight_idx + 0.5,
-            fillcolor="rgba(138, 43, 226, 0.08)",  # Very subtle purple background
+            fillcolor=shade,
             layer="below",
-            line_width=0,
+            line_width=0
         )
-
-        # Enhance the markers at the highlighted expiry with purple diamonds
-        if highlight_idx < len(df):
-            call_strike = df.iloc[highlight_idx]['call_strike_OI']
-            put_strike = df.iloc[highlight_idx]['put_strike_OI']
-
-            # Add shadow effect with larger, more transparent markers behind
-            fig.add_trace(
-                go.Scatter(
-                    x=[highlight_idx],
-                    y=[call_strike],
-                    mode='markers',
-                    showlegend=False,
-                    marker=dict(
-                        size=28,  # Larger for shadow effect
-                        symbol='diamond',
-                        color='rgba(75, 0, 130, 0.3)',  # Semi-transparent indigo shadow
-                        line=dict(width=1, color='rgba(75, 0, 130, 0.5)')
-                    ),
-                    hoverinfo='skip'  # Don't show hover for shadow
-                )
-            )
-
-            fig.add_trace(
-                go.Scatter(
-                    x=[highlight_idx],
-                    y=[put_strike],
-                    mode='markers',
-                    showlegend=False,
-                    marker=dict(
-                        size=28,  # Larger for shadow effect
-                        symbol='diamond',
-                        color='rgba(75, 0, 130, 0.3)',  # Semi-transparent indigo shadow
-                        line=dict(width=1, color='rgba(75, 0, 130, 0.5)')
-                    ),
-                    hoverinfo='skip'  # Don't show hover for shadow
-                )
-            )
-
-            # Add main purple diamond markers on top
-            fig.add_trace(
-                go.Scatter(
-                    x=[highlight_idx],
-                    y=[call_strike],
-                    mode='markers',
-                    showlegend=False,
-                    marker=dict(
-                        size=20,
-                        symbol='diamond',
-                        color='#8A2BE2',  # BlueViolet
-                        line=dict(width=3, color='#4B0082')  # Indigo border
-                    ),
-                    hovertemplate=f'🔮 HIGHLIGHTED CALL<br>Strike: ${call_strike:.2f}<br>Expiry: {highlight_expiry}<extra></extra>'
-                )
-            )
-
-            fig.add_trace(
-                go.Scatter(
-                    x=[highlight_idx],
-                    y=[put_strike],
-                    mode='markers',
-                    showlegend=False,
-                    marker=dict(
-                        size=20,
-                        symbol='diamond',
-                        color='#8A2BE2',  # BlueViolet
-                        line=dict(width=3, color='#4B0082')  # Indigo border
-                    ),
-                    hovertemplate=f'🔮 HIGHLIGHTED PUT<br>Strike: ${put_strike:.2f}<br>Expiry: {highlight_expiry}<extra></extra>'
-                )
-            )
 
     # Last price line + daily % change label (green/red)
     if last_price is not None:
+        # Compute annotation color if we include % change
         if chg_pct is not None:
-            label = f"Last: ${last_price:,.2f} ({chg_pct:+.2f}%)"
-            ann_color = (
-                ThemeColors.POSITIVE_COLOR if (chg_abs is not None and chg_abs >= 0)
-                else ThemeColors.NEGATIVE_COLOR
-            )
+            ann_color = ThemeColors.POSITIVE_COLOR if (chg_abs is not None and chg_abs >= 0) else ThemeColors.NEGATIVE_COLOR
         else:
-            label = f"Last: ${last_price:,.2f}"
             ann_color = ThemeColors.TEXT_PRIMARY
 
         fig.add_hline(
@@ -353,7 +268,7 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False, highlight_
             annotation_font_color=ThemeColors.TEXT_PRIMARY
         )
 
-    # Unusual volume annotations
+    # Unusual volume annotations (optional)
     if show_unusual:
         uv = get_unusual_volume(symbol)
         pos_map = {lbl: i for i, lbl in enumerate(labels)}
@@ -395,7 +310,7 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False, highlight_
                     )
                 )
 
-    # ALWAYS apply the theme layout & return
+    # Layout & title
     full_name = get_full_name(symbol)
     fig.update_layout(**build_option_chain_layout(
         symbol=symbol,
@@ -407,15 +322,12 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False, highlight_
 
     # Build colored % span for the title
     safe_name = escape(full_name)
-
-    # tweak these if you want different sizes
     TICKER_SIZE_PX = 22
     NAME_SIZE_PX = 14
 
     ticker_html = f"<span style='font-weight:800; font-size:{TICKER_SIZE_PX}px'>{symbol}</span>"
     name_html = f"<span style='font-style:italic; font-size:{NAME_SIZE_PX}px'>{safe_name}</span>"
 
-    # colored % span (green/red/gray)
     price_html = ""
     if last_price is not None:
         price_html = f"${last_price:,.2f}"
@@ -429,16 +341,15 @@ def make_option_chain_figure(symbol: str, show_unusual: bool = False, highlight_
             pct_html = f"<span style='color:{pct_color}'>{chg_pct:+.2f}%</span>"
             price_html = f"{price_html} ({pct_html})"
 
-    # compose final title - add expiry info if highlighted
+    # Compose final title; include expiry as plain text (no emoji)
     title_parts = [f"{ticker_html} | {name_html}"]
     if price_html:
         title_parts.append(price_html)
     if highlight_expiry:
-        title_parts.append(f"<span style='color:gold'>📅 {highlight_expiry}</span>")
+        title_parts.append(f"Expiry: {highlight_expiry}")
 
     title_html = " | ".join(title_parts)
 
-    # keep your existing title styling, just swap the text
     current_title = (fig.layout.title.to_plotly_json() if fig.layout.title else {})
     fig.update_layout(title={**current_title, "text": title_html})
 
@@ -526,7 +437,7 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
     """
     Return the top institutional holders for `symbol`,
     or an empty DF with the expected columns if none are available.
-    Formats Value as a human‑readable dollar amount.
+    Formats Value as a human-readable dollar amount.
     """
     cols = ["Report Date","Holder","Pct Held","Shares","Value","Pct Change"]
     try:
@@ -544,7 +455,7 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
         "pctChange":     "Pct Change"
     }).copy()
 
-    # already string‑formatted date, but just in case:
+    # already string-formatted date, but just in case:
     df["Report Date"] = pd.to_datetime(df["Report Date"])\
                             .dt.strftime("%Y-%m-%d")
 
@@ -556,9 +467,9 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
 
     return df
 
+
 def strip_html(raw: str) -> str:
     if not raw:
         return ""
-    # remove any <tag>…</tag> or self‑closing <tag/>
+    # remove any <tag>…</tag> or self-closing <tag/>
     return re.sub(r"<[^>]*>", "", raw)
-
