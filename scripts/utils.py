@@ -459,9 +459,9 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
                             .dt.strftime("%Y-%m-%d")
 
     # format money & pct/number columns
-    df["Value"]      = df["Value"].astype(int).map("${:,}".format)
-    df["Shares"]     = df["Shares"].astype(int).map("{:,}".format)
-    df["Pct Held"]   = (df["Pct Held"] * 100).map("{:,.2f}%".format)
+    df["Value"] = df["Value"].astype(int).map("${:,}".format)
+    df["Shares"] = df["Shares"].astype(int).map("{:,}".format)
+    df["Pct Held"] = (df["Pct Held"] * 100).map("{:,.2f}%".format)
     df["Pct Change"] = (df["Pct Change"] * 100).map("{:+.2f}%".format)
 
     return df
