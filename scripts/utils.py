@@ -139,8 +139,8 @@ def get_last_price_and_change(symbol: str):
 
 
 # ─── make_option_chain_figure (structure-colored highlight) ─────────────────────────
+# NOTE: parameter list now allows POSITIONAL args for compatibility with viewer.py
 def make_option_chain_figure(
-    *,
     symbol: str,
     show_unusual: bool = False,
     highlight_expiry: str | None = None,     # YYYY-MM-DD
@@ -254,12 +254,6 @@ def make_option_chain_figure(
 
     # Last price line + daily % change label (green/red)
     if last_price is not None:
-        # Compute annotation color if we include % change
-        if chg_pct is not None:
-            ann_color = ThemeColors.POSITIVE_COLOR if (chg_abs is not None and chg_abs >= 0) else ThemeColors.NEGATIVE_COLOR
-        else:
-            ann_color = ThemeColors.TEXT_PRIMARY
-
         fig.add_hline(
             y=last_price,
             line=dict(color=ThemeColors.CURRENT_PRICE_LINE_COLOR, dash='dash'),
@@ -331,6 +325,11 @@ def make_option_chain_figure(
     price_html = ""
     if last_price is not None:
         price_html = f"${last_price:,.2f}"
+        # include colored pct if available
+        # (color chosen inside title html)
+        # — leave as-is; annotation already shows Last Price on the chart
+        # but the title can show % change when present
+        chg_abs, chg_pct = get_last_price_and_change(symbol)[2:]
         if chg_pct is not None:
             if chg_pct > 0:
                 pct_color = ThemeColors.POSITIVE_COLOR
