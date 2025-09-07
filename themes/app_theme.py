@@ -1,4 +1,3 @@
-
 # File: option_project_x/themes/app_theme.py
 from dataclasses import dataclass
 import plotly.graph_objects as go
@@ -25,26 +24,25 @@ class ThemeColors:
     TITLE_FONT_FAMILY: str = "Times New Roman, serif"
     TITLE_FONT_SIZE: int = 22
 
-        # OPEN-INTEREST Bar Graphs (OI)
+    # OPEN-INTEREST Bar Graphs (OI)
     BAR_CALL_COLOR: str = "#397D75"
     BAR_PUT_COLOR: str = "#800020"
 
     # MAX_CALL // MAX_PUT OI-squares
-
-        # SHAPE
+    # SHAPE
     MARKER_CALL_SYMBOL: str = "square"
     MARKER_PUT_SYMBOL: str = "square"
-        # SIZE:
+    # SIZE:
     SIZE_FLOOR: int = 5
     SIZE_PEAK: int = 600
-        # COLOR
+    # COLOR
     CALL_MARKER_TRANSPARENT: str = "rgba(38, 233, 40, 0.2)"
     PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.2)"
-        # CONNECTING LINES
+    # CONNECTING LINES
     LINE_CALL_COLOR: str = "#75f542"
     LINE_PUT_COLOR: str = "#f54242"
 
-        # CURRENT PRICE LINE
+    # CURRENT PRICE LINE
     CURRENT_PRICE_LINE_COLOR: str = "#00dbf4"
 
     # Annotations
@@ -155,7 +153,7 @@ def build_option_chain_layout(*, symbol: str, full_name: Optional[str], last_pri
     """
     Return layout kwargs for the option chain figure.
     """
-      # Build the title parts
+    # Build the title parts
     parts = [symbol]
 
     if full_name and full_name != symbol:
@@ -177,6 +175,7 @@ def build_option_chain_layout(*, symbol: str, full_name: Optional[str], last_pri
     # Set the title
     layout["title"] = title
     return layout
+
 
 def placeholder_fig(msg: str = "Select a row to preview the option chain") -> go.Figure:
     fig = go.Figure()
@@ -204,8 +203,8 @@ def placeholder_fig(msg: str = "Select a row to preview the option chain") -> go
     finalize_fig(fig)  # apply global sizing/colors
     return fig
 
-# ─── MARKET STRUCTURE REPORT Table Styling ────────────────────────────────────────────────────────────
 
+# ─── MARKET STRUCTURE REPORT Table Styling ────────────────────────────────────────────
 # Base cell & header defaults
 TABLE_STYLE_CELL: Dict[str, Any] = {
     "textAlign": "center",
@@ -213,7 +212,8 @@ TABLE_STYLE_CELL: Dict[str, Any] = {
     "padding": "8px",
     "fontFamily": ThemeColors.FONT_FAMILY,
     "color": ThemeColors.TEXT_PRIMARY,
-    "backgroundColor": ThemeColors.BACKGROUND_COLOR,
+    # IMPORTANT: transparent so per-cell rules (e.g., BULLISH/BEARISH) can show
+    "backgroundColor": "transparent",
 }
 
 TABLE_STYLE_HEADER: Dict[str, Any] = {
@@ -223,26 +223,22 @@ TABLE_STYLE_HEADER: Dict[str, Any] = {
     "backgroundColor": ThemeColors.PAPER_BACKGROUND_COLOR,
 }
 
-# Conditional styling by structure
+# Conditional styling by structure (standalone export)
 TABLE_STYLE_DATA_CONDITIONAL: List[Dict[str, Any]] = [
     {
-        "if": {
-            "filter_query": '{structure} = "BULLISH"',
-            "column_id": "structure"
-        },
-        "backgroundColor": "#32a852",  # a greener green
+        "if": {"filter_query": '{structure} = "BULLISH"', "column_id": "structure"},
+        "backgroundColor": "#32a852",  # green
         "color": "#ffffff",
-        "fontWeight": "bold"
+        "fontWeight": "bold",
+        "textAlign": "center",
     },
     {
-        "if": {
-            "filter_query": '{structure} = "BEARISH"',
-            "column_id": "structure"
-        },
-        "backgroundColor": "#de3557",  # a deeper red
+        "if": {"filter_query": '{structure} = "BEARISH"', "column_id": "structure"},
+        "backgroundColor": "#de3557",  # red
         "color": "#ffffff",
-        "fontWeight": "bold"
-    }
+        "fontWeight": "bold",
+        "textAlign": "center",
+    },
 ]
 
 # Table container sizing
@@ -253,9 +249,55 @@ TABLE_STYLE_TABLE: Dict[str, Any] = {
     "overflowX": "auto"
 }
 
+# ---- Internal building blocks for reliable precedence ----
+# Make selection/active non-destructive so per-cell colors can show
+_SELECTED_ACTIVE_RULES: List[Dict[str, Any]] = [
+    {"if": {"state": "active"},   "border": "1px solid #8A2BE2"},
+    {"if": {"state": "selected"}, "outline": "2px solid #8A2BE2"},
+    # NOTE: do NOT set backgroundColor here, or it will paint over cell colors
+]
+
+# Optional zebra stripes (OFF by default)
+_ROW_STRIPES: List[Dict[str, Any]] = [
+    # {"if": {"row_index": "odd"},  "backgroundColor": "#606060"},
+    # {"if": {"row_index": "even"}, "backgroundColor": "#595959"},
+]
+
+# Reset for the 'structure' column so broad row rules don’t bleed into it
+_RESET_STRUCTURE_BG: Dict[str, Any] = {
+    "if": {"column_id": "structure"},
+    "backgroundColor": "transparent",
+    "color": "inherit",
+}
+
+def market_structure_table_styles() -> Dict[str, Any]:
+    """
+    Returns a dict of style_table, style_cell, style_header, style_data_conditional
+    with rule order ensuring BULLISH/BEARISH per-cell colors always win.
+    """
+    style_data_conditional: List[Dict[str, Any]] = []
+
+    # 1) selection/active first (non-destructive)
+    style_data_conditional += _SELECTED_ACTIVE_RULES
+
+    # 2) any zebra stripes or broad row rules next (if enabled)
+    style_data_conditional += _ROW_STRIPES
+
+    # 3) reset 'structure' so it doesn't inherit broader row backgrounds
+    style_data_conditional.append(_RESET_STRUCTURE_BG)
+
+    # 4) finally, the per-cell BULL/BEAR rules that must win
+    style_data_conditional += TABLE_STYLE_DATA_CONDITIONAL
+
+    return {
+        "style_table": TABLE_STYLE_TABLE,
+        "style_cell": TABLE_STYLE_CELL,
+        "style_header": TABLE_STYLE_HEADER,
+        "style_data_conditional": style_data_conditional,
+    }
+
 
 # ─── UNUSUAL VOLUME REPORT Table Styling ────────────────────────────────────────────
-
 UNUSUAL_STYLE_TABLE: Dict[str, Any] = {
     "width": "100%",
     "maxHeight": "600px",
@@ -271,10 +313,11 @@ UNUSUAL_STYLE_CELL: Dict[str, Any] = {
     "height": "auto",
     "fontFamily": ThemeColors.FONT_FAMILY,
     "color": ThemeColors.TEXT_PRIMARY,
+    # Keep a solid background for this table; it's separate from Market Structure
     "backgroundColor": ThemeColors.BACKGROUND_COLOR,
 }
 
-# Column‑specific widths
+# Column-specific widths
 UNUSUAL_STYLE_CELL_CONDITIONAL: List[Dict[str, Any]] = [
     {"if": {"column_id": "ticker"},           "width": "40px"},
     {"if": {"column_id": "expiration_date"},  "width": "60px"},
@@ -296,17 +339,11 @@ UNUSUAL_STYLE_HEADER: Dict[str, Any] = {
 UNUSUAL_STYLE_DATA_CONDITIONAL: List[Dict[str, Any]] = [
     # CALL vs PUT coloring in strike column
     {
-        "if": {
-            "column_id": "strike",
-            "filter_query": '{strike} contains "CALL"'
-        },
+        "if": {"column_id": "strike", "filter_query": '{strike} contains "CALL"'},
         "color": ThemeColors.LINE_CALL_COLOR
     },
     {
-        "if": {
-            "column_id": "strike",
-            "filter_query": '{strike} contains "PUT"'
-        },
+        "if": {"column_id": "strike", "filter_query": '{strike} contains "PUT"'},
         "color": ThemeColors.LINE_PUT_COLOR
     },
 
@@ -335,28 +372,19 @@ UNUSUAL_STYLE_DATA_CONDITIONAL: List[Dict[str, Any]] = [
 
     # total_spent thresholds
     {
-        "if": {
-            "column_id": "total_spent",
-            "filter_query": "{total_spent} > 1000000"
-        },
+        "if": {"column_id": "total_spent", "filter_query": "{total_spent} > 1000000"},
         "backgroundColor": "#e1ff00",
         "color": "black",
         "fontWeight": "bold"
     },
     {
-        "if": {
-            "column_id": "total_spent",
-            "filter_query": "{total_spent} > 800000"
-        },
+        "if": {"column_id": "total_spent", "filter_query": "{total_spent} > 800000"},
         "backgroundColor": "#ecff5e",
         "color": "black",
         "fontWeight": "bold"
     },
     {
-        "if": {
-            "column_id": "total_spent",
-            "filter_query": "{total_spent} > 500000"
-        },
+        "if": {"column_id": "total_spent", "filter_query": "{total_spent} > 500000"},
         "backgroundColor": "#eefc86",
         "color": "black",
         "fontWeight": "bold"
@@ -391,8 +419,9 @@ INFO_BOX_TABLE: Dict[str, Any] = {
         "fontFamily": ThemeColors.FONT_FAMILY,
         "color": ThemeColors.TEXT_PRIMARY,
     },
-"style_data_conditional": [
-        {"if": {"state": "active"},   "backgroundColor": "#222"},
-        {"if": {"state": "selected"}, "backgroundColor": "#333"},
+    "style_data_conditional": [
+        # Keep these minimal so they don't fight per-cell colors elsewhere
+        {"if": {"state": "active"},   "border": "1px solid #555"},
+        {"if": {"state": "selected"}, "outline": "2px solid #666"},
     ]
 }

@@ -1,5 +1,3 @@
-# File: option_project_x/pages/market_structure.py
-
 import sqlite3
 import pandas as pd
 import dash
@@ -27,6 +25,7 @@ def load_market_structure():
     """
     Query the market_structure_report table and return a DataFrame
     with formatted dates and sorted by final_score descending.
+    Also normalizes 'structure' so conditional styling matches reliably.
     """
     conn = sqlite3.connect(SQLITE_DB_PATH)
     df = pd.read_sql_query(
@@ -50,108 +49,216 @@ def load_market_structure():
 
     # Format expiration_date as YYYY-MM-DD for display
     df["expiration_date"] = df["expiration_date"].dt.strftime("%Y-%m-%d")
+
+    # Normalize to ensure filter_query matches (e.g., "BULLISH"/"BEARISH")
+    if "structure" in df.columns:
+        df["structure"] = (
+            df["structure"]
+            .astype(str)
+            .str.strip()
+            .str.upper()
+        )
+
     return df
 
 
 layout = html.Div([
-    # explanatory text
+    # Enhanced explanatory text with better styling
     html.P(
-        "C:P Ranks closer to '1' are more ideal and dependable plays.  Not all tickers pass the threshold",
+        "C:P Ranks closer to '1' are more ideal and dependable plays. Not all tickers pass the threshold",
         style={
-            "fontSize": "11px",
+            "fontSize": "12px",
             "fontStyle": "italic",
-            "marginBottom": "3px",
-            "color": ThemeColors.TEXT_PRIMARY
+            "marginBottom": "15px",
+            "color": ThemeColors.TEXT_PRIMARY,
+            "textAlign": "center",
+            "padding": "10px",
+            "backgroundColor": "rgba(52, 152, 219, 0.1)",
+            "borderRadius": "6px",
+            "border": "1px solid rgba(52, 152, 219, 0.2)"
         }
     ),
 
     html.Div([
         # Left panel: filters + table
         html.Div([
-            # NEW: Month flags (dynamic YYYY-MM checklist)
+            # Enhanced monthly filter with dark theme styling
             html.Div([
-                html.Span("Quick month filter:", style={"fontSize": "12px", "marginRight": "8px"}),
+                html.Div([
+                    html.Span("Quick Month Filter:", style={
+                        "fontSize": "13px",
+                        "fontWeight": "bold",
+                        "color": "white",
+                        "marginBottom": "8px",
+                        "display": "block"
+                    }),
+                    html.Button("Clear All", id="ms-clear-months", n_clicks=0, style={
+                        "fontSize": "11px",
+                        "padding": "4px 8px",
+                        "marginBottom": "8px",
+                        "backgroundColor": "#495057",
+                        "color": "white",
+                        "border": "1px solid #6c757d",
+                        "borderRadius": "4px",
+                        "cursor": "pointer",
+                        "float": "right"
+                    })
+                ]),
                 dcc.Checklist(
                     id="ms-month-checklist",
-                    options=[],   # populated by callback
-                    value=[],     # none selected = show all
+                    options=[],  # populated by callback
+                    value=[],    # none selected = show all
                     inline=True,
-                    inputStyle={"marginRight": "6px"},
-                    style={"display": "flex", "flexWrap": "wrap", "gap": "8px", "fontSize": "12px"}
+                    inputStyle={
+                        "marginRight": "8px",
+                        "accentColor": "#28a745"  # Green checkboxes to match theme
+                    },
+                    style={
+                        "display": "flex",
+                        "flexWrap": "wrap",
+                        "gap": "12px",
+                        "fontSize": "12px",
+                        "color": "white",
+                        "paddingTop": "10px",
+                        "clear": "both"
+                    }
                 )
-            ], style={"marginBottom": "8px"}),
+            ], style={
+                "backgroundColor": "#343a40",  # Dark grey background
+                "padding": "15px",
+                "borderRadius": "8px",
+                "marginBottom": "15px",
+                "border": "1px solid #495057"
+            }),
 
+            # Enhanced search input
             dcc.Input(
                 id="ms-search",
                 type="text",
                 value="",
-                placeholder="Search by ticker (AAPL, MSFT ...)",
-                style={"marginBottom": "10px", "width": "250px"}
+                placeholder="Search by ticker (AAPL, MSFT...)",
+                style={
+                    "marginBottom": "15px",
+                    "width": "100%",
+                    "maxWidth": "300px",
+                    "padding": "8px 12px",
+                    "borderRadius": "6px",
+                    "border": "1px solid #495057",
+                    "backgroundColor": "#495057",
+                    "color": "white",
+                    "fontSize": "13px"
+                }
             ),
+
+            # Enhanced DataTable with correct conditional rule order
             dash_table.DataTable(
                 id="ms-table",
                 columns=[
-                    {"name": "Ticker",      "id": "symbol"},
-                    {"name": "Expiry",      "id": "expiration_date"},
-                    {"name": "Type",        "id": "structure"},
-                    {"name": "% Diff",      "id": "pct_diff"},
-                    {"name": "Avg OI",      "id": "avg_oi"},
-                    {"name": "DTE",         "id": "days_to_expiry"},
-                    {"name": "C:P Rank",    "id": "pairedness"},
+                    {"name": "Ticker", "id": "symbol"},
+                    {"name": "Expiry", "id": "expiration_date"},
+                    {"name": "Type", "id": "structure"},
+                    {"name": "% Diff", "id": "pct_diff"},
+                    {"name": "Avg OI", "id": "avg_oi"},
+                    {"name": "DTE", "id": "days_to_expiry"},
+                    {"name": "C:P Rank", "id": "pairedness"},
                     {"name": "Final Score", "id": "final_score"},
                 ],
-                data=[],                 # populated via callback
+                data=[],
                 page_size=20,
                 sort_action="native",
-                # remove the built-in filter row
                 hidden_columns=["pct_diff", "avg_oi", "days_to_expiry"],
                 style_table=TABLE_STYLE_TABLE,
                 style_cell={
                     **TABLE_STYLE_CELL,
                     "minWidth": "80px",
-                    "width":    "80px",
+                    "width": "80px",
                     "maxWidth": "90px",
                     "textAlign": "center",
                 },
                 style_header=TABLE_STYLE_HEADER,
-                style_data_conditional=TABLE_STYLE_DATA_CONDITIONAL
+                # ORDER MATTERS:
+                style_data_conditional=[
+                    # 1) Active/Selected states — non-destructive (no background)
+                    {
+                        "if": {"state": "active"},
+                        "border": "1px solid #8A2BE2",
+                        "outline": "none",
+                        "backgroundColor": "transparent",
+                    },
+                    {
+                        "if": {"state": "selected"},
+                        "border": "1px solid #8A2BE2",
+                        "outline": "none",
+                        "backgroundColor": "transparent",
+                    },
+
+                    # 2) Row highlights FIRST (so cell colors can override later)
+                    {
+                        "if": {"filter_query": "{final_score} > 8"},
+                        "backgroundColor": "rgba(40, 167, 69, 0.1)",
+                        "color": "black",
+                    },
+                    {
+                        "if": {"filter_query": "{pairedness} < 1.2"},
+                        "backgroundColor": "rgba(255, 193, 7, 0.1)",
+                        "color": "black",
+                    },
+
+                    # 3) Reset inheritance for the 'structure' column so row-level rules don't bleed through
+                    {
+                        "if": {"column_id": "structure"},
+                        "backgroundColor": "transparent",
+                        "color": "inherit"
+                    },
+
+                    # 4) Theme-provided BULLISH/BEARISH rules (green/red) — LAST so they win
+                    *TABLE_STYLE_DATA_CONDITIONAL,
+                ]
             )
         ],
-        className="panel",
-        style={"flex": "1", "paddingRight": "20px"}),
+            className="panel",
+            style={"flex": "1", "paddingRight": "20px"}),
 
-        # Right panel: preview graph
+        # Right panel: enhanced preview
         html.Div([
-            html.H3("Ticker Preview", style={"textAlign": "center"}),
+            html.H3("Ticker Preview", style={
+                "textAlign": "center",
+                "color": ThemeColors.TEXT_PRIMARY,
+                "marginBottom": "15px"
+            }),
             dcc.Graph(
                 id="ms-preview-graph",
                 figure=placeholder_fig("Select a ticker on the left"),
                 config={"displayModeBar": False}
             )
         ],
-        className="panel",
-        style={"flex": "1", "paddingLeft": "20px"})
+            className="panel",
+            style={"flex": "1", "paddingLeft": "20px"})
     ],
-    style={
-        "display": "flex",
-        "flexDirection": "row",
-        "alignItems": "flex-start",
-        "marginTop": "20px"
-    }),
+        style={
+            "display": "flex",
+            "flexDirection": "row",
+            "alignItems": "flex-start",
+            "marginTop": "20px"
+        }),
 
 ], style={"padding": "20px"})
 
 
 # ------------------------------------------------------------------------------
-# NEW CALLBACK: Build month flag options based on current search
+# Enhanced callback: Build month flag options with counts and clear functionality
 # ------------------------------------------------------------------------------
 @dash.callback(
-    Output("ms-month-checklist", "options"),
-    Output("ms-month-checklist", "value"),
-    Input("ms-search", "value"),
+    [Output("ms-month-checklist", "options"),
+     Output("ms-month-checklist", "value")],
+    [Input("ms-search", "value"),
+     Input("ms-clear-months", "n_clicks")],
     State("ms-month-checklist", "value")
 )
-def populate_month_flags(search_value, selected_months):
+def populate_month_flags(search_value, clear_clicks, selected_months):
+    from dash import callback_context
+    ctx = callback_context
+
     df = load_market_structure()
     if search_value:
         term = (search_value or "").strip().upper()
@@ -161,26 +268,30 @@ def populate_month_flags(search_value, selected_months):
     df["expiry_month"] = df["expiration_date"].str[:7]
     months = sorted(df["expiry_month"].unique())
 
-    options = [{"label": m, "value": m} for m in months]
-    # keep only months that still exist after search filtering
-    selected = [m for m in (selected_months or []) if m in months]
+    # Show count of plays per month for better UX
+    options = [{"label": f"{m} ({len(df[df['expiry_month'] == m])})", "value": m} for m in months]
+
+    # Clear selection if clear button was clicked
+    if ctx.triggered and ctx.triggered[0]["prop_id"] == "ms-clear-months.n_clicks":
+        selected = []
+    else:
+        # keep only months that still exist after search filtering
+        selected = [m for m in (selected_months or []) if m in months]
+
     return options, selected
 
 
 # ------------------------------------------------------------------------------
-# CALLBACK: Populate & filter the market-structure table (search + months)
+# Callback: Populate & filter the market-structure table
 # ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-table", "data"),
-    Input("ms-search", "value"),
-    Input("ms-month-checklist", "value"),
+    [Input("ms-search", "value"),
+     Input("ms-month-checklist", "value")]
 )
 def update_ms_data(search_value, selected_months):
     """
-    Load the full market structure DataFrame, then filter by:
-      1) search_value (case-insensitive on symbol), and
-      2) selected YYYY-MM months from the checklist.
-    Sorting remains whatever the table uses (native).
+    Load and filter the market structure DataFrame with enhanced sorting.
     """
     df = load_market_structure()
 
@@ -197,20 +308,19 @@ def update_ms_data(search_value, selected_months):
 
 
 # ------------------------------------------------------------------------------
-# CALLBACK: Preview graph on row click or after filtering
+# Enhanced Callback: Preview graph on row click with expiration highlighting
 # ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-preview-graph", "figure"),
-    Input("ms-table", "active_cell"),
-    Input("ms-table", "data"),  # also trigger when table data changes
-    State("ms-table", "page_current"),
-    State("ms-table", "page_size"),
+    [Input("ms-table", "active_cell"),
+     Input("ms-table", "data")],
+    [State("ms-table", "page_current"),
+     State("ms-table", "page_size")],
     prevent_initial_call=True
 )
 def update_preview(active_cell, rows, page_current, page_size):
     """
-    Update the preview graph when a row is clicked or after filtering.
-    Always uses the current rows and active_cell to pick the symbol.
+    Update the preview graph when a row is clicked, highlighting the selected expiration date.
     """
     if not active_cell or not rows:
         return placeholder_fig("Select a ticker on the left")
@@ -222,8 +332,15 @@ def update_preview(active_cell, rows, page_current, page_size):
     if abs_idx < 0 or abs_idx >= len(rows):
         return placeholder_fig("Select a ticker on the left")
 
-    symbol = rows[abs_idx].get("symbol")
+    row_data = rows[abs_idx]
+    symbol = row_data.get("symbol")
+    expiration_date = row_data.get("expiration_date")  # YYYY-MM-DD
+
     if not symbol:
         return placeholder_fig("Select a ticker on the left")
 
-    return make_option_chain_figure(symbol, show_unusual=True)
+    return make_option_chain_figure(
+        symbol=symbol,
+        show_unusual=True,
+        highlight_expiry=expiration_date
+    )
