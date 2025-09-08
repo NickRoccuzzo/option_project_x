@@ -3,6 +3,7 @@ import pandas as pd
 import dash
 from dash import html, dcc, dash_table, Input, Output, State
 import plotly.graph_objects as go
+from datetime import datetime
 
 from option_project_x.themes.app_theme import (
     TABLE_STYLE_CELL,
@@ -19,6 +20,23 @@ dash.register_page(__name__, path="/market-structure", name="Top Plays")
 
 # path to our SQLite database
 SQLITE_DB_PATH = "options.db"
+
+
+def format_month_display(yyyy_mm):
+    """
+    Convert YYYY-MM format to readable month name format.
+    Example: "2026-03" -> "Mar 2026", "2027-09" -> "Sep 2027"
+    """
+    try:
+        year, month = yyyy_mm.split('-')
+        month_names = {
+            '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr',
+            '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug',
+            '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'
+        }
+        return f"{month_names.get(month, month)} {year}"
+    except:
+        return yyyy_mm  # fallback to original if parsing fails
 
 
 def load_market_structure():
@@ -73,18 +91,18 @@ def load_market_structure():
 
 
 layout = html.Div([
-    # Enhanced explanatory text with better styling
+    # More compact explanatory text
     html.P(
         "C:P Ranks closer to '1' are more ideal and dependable plays. Not all tickers pass the threshold",
         style={
-            "fontSize": "12px",
+            "fontSize": "11px",
             "fontStyle": "italic",
-            "marginBottom": "15px",
+            "marginBottom": "10px",
             "color": ThemeColors.TEXT_PRIMARY,
             "textAlign": "center",
-            "padding": "10px",
+            "padding": "6px 10px",
             "backgroundColor": "rgba(52, 152, 219, 0.1)",
-            "borderRadius": "6px",
+            "borderRadius": "4px",
             "border": "1px solid rgba(52, 152, 219, 0.2)"
         }
     ),
@@ -92,75 +110,76 @@ layout = html.Div([
     html.Div([
         # Left panel: filters + table
         html.Div([
-            # Enhanced monthly filter with dark theme styling
+            # Compact filter controls in a single row
             html.Div([
+                # Month filter dropdown (left side)
                 html.Div([
-                    html.Span("Quick Month Filter:", style={
-                        "fontSize": "13px",
+                    html.Span("Month:", style={
+                        "fontSize": "11px",
                         "fontWeight": "bold",
                         "color": "white",
-                        "marginBottom": "8px",
-                        "display": "block"
+                        "marginRight": "6px",
+                        "lineHeight": "28px"  # Align with dropdown height
                     }),
-                    html.Button("Clear All", id="ms-clear-months", n_clicks=0, style={
+                    dcc.Dropdown(
+                        id="ms-month-dropdown",
+                        options=[],  # populated by callback
+                        value=None,  # None = show all months
+                        placeholder="All Months",
+                        clearable=True,
+                        style={
+                            "width": "140px",
+                            "fontSize": "11px",
+                            "minHeight": "28px"
+                        },
+                        className="compact-dropdown"
+                    )
+                ], style={
+                    "display": "flex",
+                    "alignItems": "center",
+                    "marginRight": "15px"
+                }),
+
+                # Search input (right side)
+                html.Div([
+                    html.Span("Search:", style={
                         "fontSize": "11px",
-                        "padding": "4px 8px",
-                        "marginBottom": "8px",
-                        "backgroundColor": "#495057",
+                        "fontWeight": "bold",
                         "color": "white",
-                        "border": "1px solid #6c757d",
-                        "borderRadius": "4px",
-                        "cursor": "pointer",
-                        "float": "right"
-                    })
-                ]),
-                dcc.Checklist(
-                    id="ms-month-checklist",
-                    options=[],  # populated by callback
-                    value=[],    # none selected = show all
-                    inline=True,
-                    inputStyle={
-                        "marginRight": "8px",
-                        "accentColor": "#28a745"  # Green checkboxes to match theme
-                    },
-                    style={
-                        "display": "flex",
-                        "flexWrap": "wrap",
-                        "gap": "12px",
-                        "fontSize": "12px",
-                        "color": "white",
-                        "paddingTop": "10px",
-                        "clear": "both"
-                    }
-                )
+                        "marginRight": "6px",
+                        "lineHeight": "28px"
+                    }),
+                    dcc.Input(
+                        id="ms-search",
+                        type="text",
+                        value="",
+                        placeholder="Ticker...",
+                        style={
+                            "width": "120px",
+                            "padding": "4px 8px",
+                            "borderRadius": "4px",
+                            "border": "1px solid #495057",
+                            "backgroundColor": "#495057",
+                            "color": "white",
+                            "fontSize": "11px",
+                            "height": "28px"
+                        }
+                    )
+                ], style={
+                    "display": "flex",
+                    "alignItems": "center"
+                })
             ], style={
-                "backgroundColor": "#343a40",  # Dark grey background
-                "padding": "15px",
-                "borderRadius": "8px",
-                "marginBottom": "15px",
+                "display": "flex",
+                "alignItems": "center",
+                "backgroundColor": "#343a40",
+                "padding": "8px 12px",
+                "borderRadius": "4px",
+                "marginBottom": "10px",
                 "border": "1px solid #495057"
             }),
 
-            # Enhanced search input
-            dcc.Input(
-                id="ms-search",
-                type="text",
-                value="",
-                placeholder="Search by ticker (AAPL, MSFT...)",
-                style={
-                    "marginBottom": "15px",
-                    "width": "100%",
-                    "maxWidth": "300px",
-                    "padding": "8px 12px",
-                    "borderRadius": "6px",
-                    "border": "1px solid #495057",
-                    "backgroundColor": "#495057",
-                    "color": "white",
-                    "fontSize": "13px"
-                }
-            ),
-
-            # Enhanced DataTable with correct conditional rule order
+            # Much more compact DataTable with optimized column widths
             dash_table.DataTable(
                 id="ms-table",
                 columns=[
@@ -170,25 +189,41 @@ layout = html.Div([
                     {"name": "% Diff", "id": "pct_diff"},
                     {"name": "Avg OI", "id": "avg_oi"},
                     {"name": "DTE", "id": "days_to_expiry"},
-                    {"name": "C:P Rank", "id": "pairedness"},
-                    # Keep final_score present but hidden (so style/filter can use it)
-                    {"name": "Final Score", "id": "final_score"},
-                    # New visible rank column
+                    {"name": "C:P", "id": "pairedness"},  # Shortened header
+                    {"name": "Score", "id": "final_score"},  # Shortened header
                     {"name": "Rank", "id": "final_rank"},
                 ],
                 data=[],
-                page_size=20,
+                page_size=25,  # Show more rows in same space
                 sort_action="native",
                 hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score"],
-                style_table=TABLE_STYLE_TABLE,
+                style_table={
+                    **TABLE_STYLE_TABLE,
+                    "fontSize": "11px"  # Smaller font
+                },
                 style_cell={
                     **TABLE_STYLE_CELL,
-                    "minWidth": "80px",
-                    "width": "80px",
-                    "maxWidth": "90px",
+                    "fontSize": "11px",
+                    "padding": "4px 6px",  # Reduced padding
                     "textAlign": "center",
+                    "height": "28px",  # Compact row height
+                    "lineHeight": "1.2"
                 },
-                style_header=TABLE_STYLE_HEADER,
+                # Optimized column widths for compact display
+                style_cell_conditional=[
+                    {"if": {"column_id": "symbol"}, "width": "60px", "maxWidth": "60px"},
+                    {"if": {"column_id": "expiration_date"}, "width": "85px", "maxWidth": "85px", "fontSize": "10px"},
+                    {"if": {"column_id": "structure"}, "width": "65px", "maxWidth": "65px"},
+                    {"if": {"column_id": "pairedness"}, "width": "45px", "maxWidth": "45px"},  # Very compact for x.xx
+                    {"if": {"column_id": "final_rank"}, "width": "50px", "maxWidth": "50px", "fontSize": "10px"},
+                ],
+                style_header={
+                    **TABLE_STYLE_HEADER,
+                    "fontSize": "10px",
+                    "padding": "4px 6px",
+                    "height": "25px",
+                    "fontWeight": "bold"
+                },
                 # ORDER MATTERS:
                 style_data_conditional=[
                     # 1) Active/Selected states — non-destructive (no background)
@@ -230,14 +265,15 @@ layout = html.Div([
             )
         ],
             className="panel",
-            style={"flex": "1", "paddingRight": "20px"}),
+            style={"flex": "1", "paddingRight": "15px"}),  # Reduced padding
 
-        # Right panel: enhanced preview
+        # Right panel: preview (slightly more compact)
         html.Div([
-            html.H3("Ticker Preview", style={
+            html.H3("Preview", style={  # Shorter title
                 "textAlign": "center",
                 "color": ThemeColors.TEXT_PRIMARY,
-                "marginBottom": "15px"
+                "marginBottom": "10px",
+                "fontSize": "16px"  # Smaller heading
             }),
             dcc.Graph(
                 id="ms-preview-graph",
@@ -246,32 +282,30 @@ layout = html.Div([
             )
         ],
             className="panel",
-            style={"flex": "1", "paddingLeft": "20px"})
+            style={"flex": "1", "paddingLeft": "15px"})  # Reduced padding
     ],
         style={
             "display": "flex",
             "flexDirection": "row",
             "alignItems": "flex-start",
-            "marginTop": "20px"
+            "marginTop": "15px"  # Reduced margin
         }),
 
-], style={"padding": "20px"})
+], style={"padding": "15px"})  # Reduced overall padding
 
 
 # ------------------------------------------------------------------------------
-# Enhanced callback: Build month flag options with counts and clear functionality
+# Enhanced callback: Build month dropdown options with readable names and counts
 # ------------------------------------------------------------------------------
 @dash.callback(
-    [Output("ms-month-checklist", "options"),
-     Output("ms-month-checklist", "value")],
-    [Input("ms-search", "value"),
-     Input("ms-clear-months", "n_clicks")],
-    State("ms-month-checklist", "value")
+    Output("ms-month-dropdown", "options"),
+    Input("ms-search", "value")
 )
-def populate_month_flags(search_value, clear_clicks, selected_months):
-    from dash import callback_context
-    ctx = callback_context
-
+def populate_month_dropdown(search_value):
+    """
+    Create dropdown options with readable month names and counts.
+    Format: "Mar 2026 (15)" where 15 is the count of entries for that month.
+    """
     df = load_market_structure()
     if search_value:
         term = (search_value or "").strip().upper()
@@ -281,17 +315,17 @@ def populate_month_flags(search_value, clear_clicks, selected_months):
     df["expiry_month"] = df["expiration_date"].str[:7]
     months = sorted(df["expiry_month"].unique())
 
-    # Show count of plays per month for better UX
-    options = [{"label": f"{m} ({len(df[df['expiry_month'] == m])})", "value": m} for m in months]
+    # Create options with readable month names and counts
+    options = []
+    for month in months:
+        count = len(df[df['expiry_month'] == month])
+        readable_month = format_month_display(month)
+        options.append({
+            "label": f"{readable_month} ({count})",
+            "value": month
+        })
 
-    # Clear selection if clear button was clicked
-    if ctx.triggered and ctx.triggered[0]["prop_id"] == "ms-clear-months.n_clicks":
-        selected = []
-    else:
-        # keep only months that still exist after search filtering
-        selected = [m for m in (selected_months or []) if m in months]
-
-    return options, selected
+    return options
 
 
 # ------------------------------------------------------------------------------
@@ -300,9 +334,9 @@ def populate_month_flags(search_value, clear_clicks, selected_months):
 @dash.callback(
     Output("ms-table", "data"),
     [Input("ms-search", "value"),
-     Input("ms-month-checklist", "value")]
+     Input("ms-month-dropdown", "value")]
 )
-def update_ms_data(search_value, selected_months):
+def update_ms_data(search_value, selected_month):
     """
     Load and filter the market structure DataFrame with enhanced sorting.
     """
@@ -312,9 +346,9 @@ def update_ms_data(search_value, selected_months):
         term = (search_value or "").strip().upper()
         df = df[df["symbol"].str.upper().str.contains(term)]
 
-    if selected_months:
+    if selected_month:
         df["expiry_month"] = df["expiration_date"].str[:7]
-        df = df[df["expiry_month"].isin(selected_months)]
+        df = df[df["expiry_month"] == selected_month]
         df = df.drop(columns=["expiry_month"], errors="ignore")
 
     return df.to_dict("records")
@@ -340,7 +374,8 @@ def update_preview(active_cell, rows, page_current, page_size):
         return placeholder_fig("Select a ticker on the left")
 
     page_current = page_current or 0
-    page_size = page_size or 20
+    page_size = page_size or 25  # Updated to match new page_size
+
     abs_idx = page_current * page_size + active_cell.get("row", 0)
 
     if abs_idx < 0 or abs_idx >= len(rows):
