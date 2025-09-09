@@ -367,10 +367,10 @@ def get_top_news(symbol: str) -> list[dict]:
     out = []
     for art in raw[:10]:
         c = art.get("content", {})
-        title    = c.get("title", "—")
+        title = c.get("title", "—")
         provider = c.get("provider", {}).get("displayName", "Unknown")
-        pubDate  = c.get("pubDate")
-        date     = (
+        pubDate = c.get("pubDate")
+        date = (
             pd.to_datetime(pubDate)
               .strftime("%b %d, %Y %I:%M %p")
             if pubDate else "Unknown date"
@@ -438,7 +438,7 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
     or an empty DF with the expected columns if none are available.
     Formats Value as a human-readable dollar amount.
     """
-    cols = ["Report Date","Holder","Pct Held","Shares","Value","Pct Change"]
+    cols = ["Report Date", "Holder", "Pct Held", "Shares", "Value", "Pct Change"]
     try:
         raw = yf.Ticker(symbol).get_institutional_holders().copy()
     except Exception:

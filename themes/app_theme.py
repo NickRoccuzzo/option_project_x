@@ -143,7 +143,7 @@ def finalize_fig(fig: go.Figure, revision: str = None) -> go.Figure:
         paper_bgcolor=ThemeColors.BACKGROUND_COLOR,
         plot_bgcolor=ThemeColors.PAPER_BACKGROUND_COLOR,
         font={"color": ThemeColors.TEXT_PRIMARY, "family": ThemeColors.FONT_FAMILY},
-        transition={"duration": 250, "easing": "linear"},
+        transition={"duration": 0},
         uirevision=revision
     )
     return fig
