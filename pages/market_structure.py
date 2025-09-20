@@ -42,10 +42,11 @@ def format_month_display(yyyy_mm):
 def load_market_structure():
     """
     Query the market_structure_report table and return a DataFrame
-    with formatted dates and sorted by final_score descending.
+    with formatted dates and sorted by rank (1, 2, 3, etc.).
     Also:
       - normalizes 'structure' (BULLISH/BEARISH) for reliable styling
       - computes a dense rank (1..N) over final_score and exposes 'final_rank' like '1/N'
+      - adds 'rank_numeric' for proper sorting
     """
     conn = sqlite3.connect(SQLITE_DB_PATH)
     df = pd.read_sql_query(
@@ -60,7 +61,7 @@ def load_market_structure():
           pairedness,
           final_score
         FROM market_structure_report
-        ORDER BY pairedness DESC, final_score DESC
+        ORDER BY final_score DESC
         """,
         conn,
         parse_dates=["expiration_date"]
@@ -83,9 +84,14 @@ def load_market_structure():
     total_n = len(df)
     if total_n:
         ranks = df["final_score"].rank(ascending=False, method="dense").astype(int)
+        df["rank_numeric"] = ranks  # Add numeric rank for sorting
         df["final_rank"] = ranks.astype(str) + f"/{total_n}"
     else:
+        df["rank_numeric"] = 0
         df["final_rank"] = ""
+
+    # Sort by numeric rank instead of pairedness
+    df = df.sort_values("rank_numeric")
 
     return df
 
@@ -196,7 +202,7 @@ layout = html.Div([
                 data=[],
                 page_size=25,  # Show more rows in same space
                 sort_action="native",
-                hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score"],
+                hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score", "rank_numeric"],
                 style_table={
                     **TABLE_STYLE_TABLE,
                     "fontSize": "11px"  # Smaller font
@@ -338,7 +344,7 @@ def populate_month_dropdown(search_value):
 )
 def update_ms_data(search_value, selected_month):
     """
-    Load and filter the market structure DataFrame with enhanced sorting.
+    Load and filter the market structure DataFrame, maintaining rank-based sorting.
     """
     df = load_market_structure()
 
@@ -350,6 +356,9 @@ def update_ms_data(search_value, selected_month):
         df["expiry_month"] = df["expiration_date"].str[:7]
         df = df[df["expiry_month"] == selected_month]
         df = df.drop(columns=["expiry_month"], errors="ignore")
+
+    # Always sort by rank_numeric to maintain proper ranking order
+    df = df.sort_values("rank_numeric")
 
     return df.to_dict("records")
 
