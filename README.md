@@ -14,8 +14,4 @@ Then:
 
     git clone https://github.com/NickRoccuzzo/option_project_x.git
     
-Run 'app.py' inside your IDE / Terminal / etc to launch the Dash web app (127.0.0.1:8050 by default):
-
-
-
-🧰 under construction 🧰
+Run 'app.py' file to launch the Dash App (runs on 127.0.0.1 by default)
