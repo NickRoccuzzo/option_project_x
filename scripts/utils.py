@@ -47,6 +47,53 @@ def get_tickers():
     return df['ticker'].tolist()
 
 
+def get_top_plays_rank(symbol: str) -> tuple[int | None, int | None]:
+    """
+    Get the Top Plays rank for a given symbol.
+    Returns (rank_numeric, total_count) or (None, None) if not found.
+    """
+    if not symbol:
+        return None, None
+
+    conn = sqlite3.connect(SQLITE_DB_PATH)
+    try:
+        # Get the symbol's final_score
+        score_query = """
+        SELECT final_score 
+        FROM market_structure_report 
+        WHERE ticker = ? 
+        LIMIT 1
+        """
+        score_result = pd.read_sql_query(score_query, conn, params=[symbol.upper()])
+
+        if score_result.empty:
+            return None, None
+
+        symbol_score = score_result['final_score'].iloc[0]
+
+        # Get total count and rank based on final_score
+        rank_query = """
+        SELECT 
+            COUNT(*) as total_count,
+            SUM(CASE WHEN final_score > ? THEN 1 ELSE 0 END) + 1 as rank_numeric
+        FROM market_structure_report
+        """
+        rank_result = pd.read_sql_query(rank_query, conn, params=[symbol_score])
+
+        if rank_result.empty:
+            return None, None
+
+        rank_numeric = int(rank_result['rank_numeric'].iloc[0])
+        total_count = int(rank_result['total_count'].iloc[0])
+
+        return rank_numeric, total_count
+
+    except Exception:
+        return None, None
+    finally:
+        conn.close()
+
+
 def get_option_data(symbol):
     """
     Load the main option‐chain rows for a given symbol.
@@ -141,13 +188,14 @@ def get_last_price_and_change(symbol: str):
 # ─── make_option_chain_figure (structure-colored highlight) ─────────────────────────
 # NOTE: parameter list now allows POSITIONAL args for compatibility with viewer.py
 def make_option_chain_figure(
-    symbol: str,
-    show_unusual: bool = False,
-    highlight_expiry: str | None = None,     # YYYY-MM-DD
-    highlight_structure: str | None = None   # "BULLISH" | "BEARISH" | None
+        symbol: str,
+        show_unusual: bool = False,
+        highlight_expiry: str | None = None,  # YYYY-MM-DD
+        highlight_structure: str | None = None  # "BULLISH" | "BEARISH" | None
 ) -> go.Figure:
     """
     Build and return the Plotly Figure for a given ticker.
+    Now includes Top Plays rank integration in the title.
     Optionally overlays up to 5 unusual-volume annotations, and
     subtly shades the selected expiration. The shade is:
       - green for BULLISH
@@ -160,6 +208,9 @@ def make_option_chain_figure(
 
     # Robust last/prev and daily change
     last_price, prev_close, chg_abs, chg_pct = get_last_price_and_change(symbol)
+
+    # Get Top Plays rank
+    rank_numeric, total_count = get_top_plays_rank(symbol)
 
     # Load data
     df = get_option_data(symbol)
@@ -235,13 +286,13 @@ def make_option_chain_figure(
         )
     ])
 
-    # HIGHLIGHT EXPIRATION DATE — subtle colored band only (no icons/symbols)
+    # HIGHLIGHT EXPIRATION DATE – subtle colored band only (no icons/symbols)
     if highlight_idx is not None:
         # Determine shade by structure (fallback to gentle purple)
         structure = (highlight_structure or "").strip().upper()
         shade = {
-            "BULLISH": "rgba(50, 168, 82, 0.16)",   # green ~16% opacity
-            "BEARISH": "rgba(222, 53, 87, 0.16)",   # red   ~16% opacity
+            "BULLISH": "rgba(50, 168, 82, 0.16)",  # green ~16% opacity
+            "BEARISH": "rgba(222, 53, 87, 0.16)",  # red   ~16% opacity
         }.get(structure, "rgba(138, 43, 226, 0.12)")  # fallback subtle purple
 
         fig.add_vrect(
@@ -304,7 +355,7 @@ def make_option_chain_figure(
                     )
                 )
 
-    # Layout & title
+    # Layout & title with Top Plays integration
     full_name = get_full_name(symbol)
     fig.update_layout(**build_option_chain_layout(
         symbol=symbol,
@@ -314,7 +365,7 @@ def make_option_chain_figure(
         labels=labels
     ))
 
-    # Build colored % span for the title
+    # Build enhanced title with Top Plays rank
     safe_name = escape(full_name)
     TICKER_SIZE_PX = 22
     NAME_SIZE_PX = 14
@@ -325,11 +376,7 @@ def make_option_chain_figure(
     price_html = ""
     if last_price is not None:
         price_html = f"${last_price:,.2f}"
-        # include colored pct if available
-        # (color chosen inside title html)
-        # — leave as-is; annotation already shows Last Price on the chart
-        # but the title can show % change when present
-        chg_abs, chg_pct = get_last_price_and_change(symbol)[2:]
+        # Include colored % change if available
         if chg_pct is not None:
             if chg_pct > 0:
                 pct_color = ThemeColors.POSITIVE_COLOR
@@ -340,10 +387,17 @@ def make_option_chain_figure(
             pct_html = f"<span style='color:{pct_color}'>{chg_pct:+.2f}%</span>"
             price_html = f"{price_html} ({pct_html})"
 
-    # Compose final title; include expiry as plain text (no emoji)
+    # Compose final title with Top Plays rank integration
     title_parts = [f"{ticker_html} | {name_html}"]
     if price_html:
         title_parts.append(price_html)
+
+    # Add Top Plays rank if available
+    if rank_numeric is not None and total_count is not None:
+        rank_color = ThemeColors.POSITIVE_COLOR if rank_numeric <= 50 else ThemeColors.TEXT_PRIMARY
+        rank_html = f"<span style='color:{rank_color}'>Top Plays Rank: #{rank_numeric}/{total_count}</span>"
+        title_parts.append(rank_html)
+
     if highlight_expiry:
         title_parts.append(f"Expiry: {highlight_expiry}")
 
