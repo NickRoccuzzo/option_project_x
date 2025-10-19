@@ -1,0 +1,441 @@
+# File: option_project_x/scripts/live_query.py
+"""
+Live querying module for fetching option chain data directly from yfinance.
+Designed to work seamlessly with existing visualization functions.
+"""
+
+import logging
+import numpy as np
+import pandas as pd
+import yfinance as yf
+from typing import Optional, Tuple, List
+
+logger = logging.getLogger(__name__)
+
+
+def safe_divide(n: float, d: float) -> float:
+    """Safe division helper to avoid divide-by-zero errors."""
+    if n is None or d is None or d == 0 or np.isnan(n) or np.isnan(d):
+        return 0.0
+    return n / d
+
+
+def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """
+    Fetch live option chain data for a given ticker.
+
+    Returns:
+        (DataFrame, error_message) where DataFrame has columns matching SQLite schema:
+        - expiration_date
+        - call_strike_OI, call_volume_OI, call_OI_OI
+        - put_strike_OI, put_volume_OI, put_OI_OI
+        - call_OI_sum, put_OI_sum
+
+        If error occurs, returns (None, error_message)
+    """
+    symbol = symbol.strip().upper()
+
+    try:
+        ticker = yf.Ticker(symbol)
+        expirations = ticker.options
+
+        if not expirations:
+            return None, f"No options available for {symbol}"
+
+    except Exception as e:
+        logger.error(f"Failed to fetch options for {symbol}: {e}")
+        return None, f"Error fetching data: {str(e)}"
+
+    # Process each expiration
+    rows = []
+    for exp in expirations:
+        try:
+            chain = ticker.option_chain(exp)
+            if chain is None or chain.calls is None or chain.puts is None:
+                continue
+
+            calls = chain.calls.copy()
+            puts = chain.puts.copy()
+
+            # Sanitize data
+            calls[['volume', 'openInterest']] = calls[['volume', 'openInterest']].fillna(0)
+            puts[['volume', 'openInterest']] = puts[['volume', 'openInterest']].fillna(0)
+
+            # Get largest OI contracts
+            call_OI = calls[calls.openInterest > 0]
+            put_OI = puts[puts.openInterest > 0]
+
+            if not call_OI.empty:
+                max_call_oi = call_OI.sort_values('openInterest', ascending=False).iloc[0]
+                call_strike_OI = float(max_call_oi.strike)
+                call_volume_OI = int(max_call_oi.volume)
+                call_OI_OI = int(max_call_oi.openInterest)
+            else:
+                call_strike_OI = 0.0
+                call_volume_OI = 0
+                call_OI_OI = 0
+
+            if not put_OI.empty:
+                max_put_oi = put_OI.sort_values('openInterest', ascending=False).iloc[0]
+                put_strike_OI = float(max_put_oi.strike)
+                put_volume_OI = int(max_put_oi.volume)
+                put_OI_OI = int(max_put_oi.openInterest)
+            else:
+                put_strike_OI = 0.0
+                put_volume_OI = 0
+                put_OI_OI = 0
+
+            # Get OI sums
+            call_OI_sum = int(calls.openInterest.sum())
+            put_OI_sum = int(puts.openInterest.sum())
+
+            rows.append({
+                'expiration_date': exp,
+                'call_strike_OI': call_strike_OI,
+                'call_volume_OI': call_volume_OI,
+                'call_OI_OI': call_OI_OI,
+                'put_strike_OI': put_strike_OI,
+                'put_volume_OI': put_volume_OI,
+                'put_OI_OI': put_OI_OI,
+                'call_OI_sum': call_OI_sum,
+                'put_OI_sum': put_OI_sum,
+            })
+
+        except Exception as e:
+            logger.warning(f"Skipping {exp} for {symbol}: {e}")
+            continue
+
+    if not rows:
+        return None, f"No valid option data found for {symbol}"
+
+    df = pd.DataFrame(rows)
+    df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
+
+    return df, None
+
+
+def get_live_unusual_volume(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """
+    Compute unusual volume data live for a given ticker.
+
+    Returns DataFrame with columns:
+    - expiration_date, side, strike, volume, openInterest
+    """
+    symbol = symbol.strip().upper()
+
+    try:
+        ticker = yf.Ticker(symbol)
+        expirations = ticker.options
+
+        if not expirations:
+            return None, f"No options available for {symbol}"
+
+    except Exception as e:
+        return None, f"Error: {str(e)}"
+
+    unusual_rows = []
+
+    for exp in expirations:
+        try:
+            chain = ticker.option_chain(exp)
+            if chain is None:
+                continue
+
+            calls = chain.calls.copy()
+            puts = chain.puts.copy()
+
+            calls[['volume', 'openInterest']] = calls[['volume', 'openInterest']].fillna(0)
+            puts[['volume', 'openInterest']] = puts[['volume', 'openInterest']].fillna(0)
+
+            # Find highest volume contracts
+            call_vol = calls[calls.volume > 0]
+            put_vol = puts[puts.volume > 0]
+
+            # Process calls
+            if not call_vol.empty:
+                max_call = call_vol.sort_values('volume', ascending=False).iloc[0]
+                vol_to_oi = safe_divide(max_call.volume, max_call.openInterest)
+
+                # Consider unusual if vol/OI > 4x
+                if vol_to_oi > 4.0:
+                    unusual_rows.append({
+                        'expiration_date': exp,
+                        'side': 'call',
+                        'strike': float(max_call.strike),
+                        'volume': int(max_call.volume),
+                        'openInterest': int(max_call.openInterest),
+                        'total_spent': int(float(max_call.lastPrice) * 100 * max_call.volume)
+                    })
+
+            # Process puts
+            if not put_vol.empty:
+                max_put = put_vol.sort_values('volume', ascending=False).iloc[0]
+                vol_to_oi = safe_divide(max_put.volume, max_put.openInterest)
+
+                if vol_to_oi > 4.0:
+                    unusual_rows.append({
+                        'expiration_date': exp,
+                        'side': 'put',
+                        'strike': float(max_put.strike),
+                        'volume': int(max_put.volume),
+                        'openInterest': int(max_put.openInterest),
+                        'total_spent': int(float(max_put.lastPrice) * 100 * max_put.volume)
+                    })
+
+        except Exception as e:
+            logger.warning(f"Error processing {exp}: {e}")
+            continue
+
+    if not unusual_rows:
+        return pd.DataFrame(), None  # Return empty DF, not an error
+
+    df = pd.DataFrame(unusual_rows)
+    df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
+
+    return df, None
+
+
+def format_volume_compact(value: int) -> str:
+    """Format volume/OI as compact string: 1.2K, 45K, 2.1M"""
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:.1f}M".replace('.0M', 'M')
+    elif value >= 1_000:
+        return f"{value / 1_000:.1f}K".replace('.0K', 'K')
+    else:
+        return str(value)
+
+
+def format_money_compact(value: float) -> str:
+    """Format money as compact string: $1.2M, $45K, $832"""
+    if value >= 1_000_000:
+        return f"${value / 1_000_000:.1f}M".replace('.0M', 'M')
+    elif value >= 1_000:
+        return f"${value / 1_000:.1f}K".replace('.0K', 'K')
+    else:
+        return f"${int(value)}"
+
+
+def make_live_option_chain_figure(
+        symbol: str,
+        show_unusual: bool = False
+):
+    """
+    Create an option chain figure using live data from yfinance.
+    Returns (figure, error_message, data_source)
+    where data_source is either "live" or None if error.
+    """
+    from option_project_x.scripts.utils import (
+        get_last_price_and_change,
+        get_full_name,
+        build_option_chain_layout,
+        finalize_fig
+    )
+    from option_project_x.themes.app_theme import ThemeColors
+    import plotly.graph_objects as go
+    from html import escape
+
+    symbol = symbol.strip().upper()
+
+    # Get live data
+    df, error = get_live_option_data(symbol)
+    if error:
+        return None, error, None
+
+    # Get price info
+    last_price, prev_close, chg_abs, chg_pct = get_last_price_and_change(symbol)
+
+    # Prepare data for visualization
+    labels = df['expiration_date'].dt.strftime('%Y-%m-%d').tolist()
+    idx = np.arange(len(df))
+
+    # Normalize for marker sizing
+    all_oi = np.concatenate([df['call_OI_OI'], df['put_OI_OI']])
+    if all_oi.size and all_oi.max() > all_oi.min():
+        mi, ma = all_oi.min(), all_oi.max()
+        norm = (all_oi - mi) / (ma - mi)
+        half = len(df)
+        call_norm, put_norm = norm[:half], norm[half:]
+    else:
+        call_norm = put_norm = np.ones(len(df))
+
+    call_sizes = ThemeColors.SIZE_FLOOR + call_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
+    put_sizes = ThemeColors.SIZE_FLOOR + put_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
+
+    # Build figure
+    fig = go.Figure([
+        go.Scatter(
+            x=idx, y=df['call_strike_OI'], mode='markers+lines', name='Call Strike',
+            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.7),
+            marker=dict(
+                size=call_sizes,
+                symbol=ThemeColors.MARKER_CALL_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.CALL_MARKER_TRANSPARENT,
+                line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
+            ),
+            customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
+            hovertemplate='CALL $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>'
+        ),
+        go.Scatter(
+            x=idx, y=df['put_strike_OI'], mode='markers+lines', name='Put Strike',
+            line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.7),
+            marker=dict(
+                size=put_sizes,
+                symbol=ThemeColors.MARKER_PUT_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.PUT_MARKER_TRANSPARENT,
+                line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
+            ),
+            customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),
+            hovertemplate='PUT $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>'
+        ),
+        go.Bar(
+            x=idx, y=df['call_OI_sum'], name='Call OI Sum', yaxis='y2', opacity=0.45,
+            marker_color=ThemeColors.BAR_CALL_COLOR, hovertemplate='%{y}<extra></extra>'
+        ),
+        go.Bar(
+            x=idx, y=df['put_OI_sum'], name='Put OI Sum', yaxis='y2', opacity=0.45,
+            marker_color=ThemeColors.BAR_PUT_COLOR, hovertemplate='%{y}<extra></extra>'
+        )
+    ])
+
+    # Add last price line
+    if last_price is not None:
+        fig.add_hline(
+            y=last_price,
+            line=dict(color=ThemeColors.CURRENT_PRICE_LINE_COLOR, dash='dash'),
+            annotation_text=f"Last Price: ${last_price:.2f}",
+            annotation_position='top right',
+            annotation_font_color=ThemeColors.TEXT_PRIMARY
+        )
+
+    # Add unusual volume annotations if requested
+    # Add unusual volume annotations if requested (match utils.py look/feel)
+    if show_unusual:
+        uv_df, _ = get_live_unusual_volume(symbol)
+        if uv_df is not None and not uv_df.empty:
+            pos_map = {lbl: i for i, lbl in enumerate(labels)}
+            shown = 0
+
+            for _, row in uv_df.iterrows():
+                if shown >= 5:
+                    break
+
+                key = row['expiration_date'].strftime('%Y-%m-%d')
+                if key not in pos_map:
+                    continue
+
+                is_call = row['side'].lower() == 'call'
+                pos = pos_map[key]
+
+                # Compact formatting like utils.py
+                vol_fmt = format_volume_compact(int(row['volume']))
+                oi_fmt = format_volume_compact(int(row['openInterest']))
+                spent_val = float(row.get('total_spent', 0.0))
+                spent_fmt = format_money_compact(spent_val)
+
+                # Multi-line annotation text (strike / qty+OI / $spent)
+                annotation_text = (
+                    f"${row['strike']:.0f} {row['side'].upper()}<br>"
+                    f"Qty: {vol_fmt} / OI: {oi_fmt}<br>"
+                    f"{spent_fmt}"
+                )
+
+                # Calls above, puts below (match offsets & borders from utils.py)
+                ay = -40 if is_call else 40
+                border_color = (
+                    ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
+                )
+
+                fig.add_annotation(
+                    x=pos,
+                    y=row['strike'],
+                    text=annotation_text,
+                    showarrow=True,
+                    arrowhead=2,
+                    arrowsize=1,
+                    arrowwidth=2,
+                    ax=0,
+                    ay=ay,
+                    bgcolor=ThemeColors.ANNOTATION_BG,
+                    bordercolor=border_color,
+                    borderwidth=2.5,
+                    borderpad=6,
+                    font=dict(
+                        size=10,
+                        color=ThemeColors.TEXT_ON_DARK,
+                        family="Arial, sans-serif",
+                    ),
+                    align="center",
+                    opacity=0.95,
+                )
+
+                # Emphasize the point (same marker styling as utils.py)
+                fig.add_trace(
+                    go.Scatter(
+                        x=[pos],
+                        y=[row['strike']],
+                        mode='markers',
+                        showlegend=False,
+                        marker=dict(
+                            size=22,
+                            symbol='circle',
+                            color=(
+                                ThemeColors.POSITIVE_COLOR
+                                if is_call
+                                else ThemeColors.NEGATIVE_COLOR
+                            ),
+                            line=dict(width=3, color=ThemeColors.TEXT_ON_DARK),
+                            opacity=0.9,
+                        ),
+                        hovertemplate=(
+                            "<b>UNUSUAL VOLUME</b><br>"
+                            f"Strike: ${row['strike']:.2f}<br>"
+                            f"Vol: {vol_fmt}<br>"
+                            f"OI: {oi_fmt}<br>"
+                            f"Spent: {spent_fmt}<extra></extra>"
+                        ),
+                    )
+                )
+                shown += 1
+
+    # Layout
+    full_name = get_full_name(symbol)
+    fig.update_layout(**build_option_chain_layout(
+        symbol=symbol,
+        full_name=full_name,
+        last_price=last_price,
+        idx=list(idx),
+        labels=labels
+    ))
+
+    # Build title with LIVE indicator
+    safe_name = escape(full_name)
+    TICKER_SIZE_PX = 22
+    NAME_SIZE_PX = 14
+
+    ticker_html = f"<span style='font-weight:800; font-size:{TICKER_SIZE_PX}px'>{symbol}</span>"
+    name_html = f"<span style='font-style:italic; font-size:{NAME_SIZE_PX}px'>{safe_name}</span>"
+    live_badge = "<span style='background-color:#ff6b6b; padding:2px 6px; border-radius:3px; font-size:11px; font-weight:bold;'>LIVE</span>"
+
+    price_html = ""
+    if last_price is not None:
+        price_html = f"${last_price:,.2f}"
+        if chg_pct is not None:
+            pct_color = ThemeColors.POSITIVE_COLOR if chg_pct > 0 else (
+                ThemeColors.NEGATIVE_COLOR if chg_pct < 0 else ThemeColors.TEXT_PRIMARY
+            )
+            pct_html = f"<span style='color:{pct_color}'>{chg_pct:+.2f}%</span>"
+            price_html = f"{price_html} ({pct_html})"
+
+    title_parts = [f"{ticker_html} | {name_html}", live_badge]
+    if price_html:
+        title_parts.append(price_html)
+
+    title_html = " | ".join(title_parts)
+
+    current_title = (fig.layout.title.to_plotly_json() if fig.layout.title else {})
+    fig.update_layout(title={**current_title, "text": title_html})
+
+    finalize_fig(fig)
+    return fig, None, "live"
