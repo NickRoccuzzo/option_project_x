@@ -5,37 +5,39 @@ import pandas as pd
 import sqlite3
 import plotly.graph_objects as go
 import yfinance as yf
-from dash import html, dcc, Input, Output, State
+from dash import html, dcc, dash_table, Input, Output, State, no_update
 
-from option_project_x.scripts.utils import make_option_chain_figure
-from option_project_x.scripts.live_query import make_live_option_chain_figure
-from option_project_x.themes.app_theme import placeholder_fig, ThemeColors
-from option_project_x.scripts.price_history import get_ticker_info, get_price_data, make_price_figure
+from option_project_x.scripts.utils import (
+    make_option_chain_figure,
+    get_top_news,
+    strip_html,
+    get_insider_transactions,
+    get_institutional_holders
+)
+from option_project_x.themes.app_theme import placeholder_fig, ThemeColors, GRAPH_HEIGHT, INFO_BOX_TABLE
 
 # Register this file as a Dash page
+# Multipage support in app.py will pick up this module
 dash.register_page(__name__, path='/', name='Home')
 
 SQLITE_DB_PATH = 'options.db'
 
-
-def ticker_in_db(ticker: str) -> bool:
-    """Check if ticker exists in the database."""
-    if not ticker:
-        return False
+# // -- Fetch all available tickers from SQLite
+# Fetch all available tickers from SQLite
+def get_tickers():
     conn = sqlite3.connect(SQLITE_DB_PATH)
     df = pd.read_sql_query(
-        "SELECT COUNT(*) as cnt FROM option_chain WHERE ticker = ?",
-        conn,
-        params=[ticker.upper()]
+        "SELECT DISTINCT ticker FROM option_chain ORDER BY ticker", conn
     )
     conn.close()
-    return df['cnt'].iloc[0] > 0
+    return df['ticker'].tolist()
 
 
+# Page layout
 def layout():
     return html.Div([
         html.P(
-            "Enter ticker below | Toggle 'Live Query' for real-time data |",
+            "Enter ticker below",
             style={
                 "fontSize": "11px",
                 "fontStyle": "italic",
@@ -44,163 +46,243 @@ def layout():
             }
         ),
 
-        # ticker entry + controls in a cleaner row
+        # ticker entry + flow toggle
+        dcc.Input(
+            id='ticker-input',
+            type='text',
+            value='',
+            placeholder="(AAPL, MSFT, etc...)",
+            style={'width': '200px', 'marginBottom': '8px'}
+        ),
+        dcc.Checklist(
+            id='show-unusual',
+            options=[{'label': 'Show Option Flow', 'value': 'yes'}],
+            value=[],
+            inline=True,
+            style={"fontSize": "13px", "fontStyle": "italic", 'marginBottom': '16px'}
+        ),
+
+        # two‑column flex: left=graph, right=info
         html.Div([
-            dcc.Input(
-                id='ticker-input',
-                type='text',
-                value='',
-                placeholder="(AAPL, MSFT, etc...)",
-                style={
-                    'width': '200px',
-                    'marginRight': '15px',
-                    'padding': '6px 10px',
-                    'borderRadius': '4px',
-                    'border': '1px solid #495057',
-                    'backgroundColor': '#495057',
-                    'color': 'white'
-                }
-            ),
 
-            dcc.Checklist(
-                id='use-live-data',
-                options=[{'label': ' Live Query', 'value': 'live'}],
-                value=[],
-                inline=True,
-                style={
-                    "fontSize": "13px",
-                    "fontWeight": "bold",
-                    "marginRight": "15px",
-                    "color": "#ff6b6b"
-                }
-            ),
-        ], style={
-            'display': 'flex',
-            'alignItems': 'center',
-            'marginBottom': '16px'
-        }),
-
-        # Status indicator
-        html.Div(id='data-source-indicator', style={
-            'fontSize': '11px',
-            'fontStyle': 'italic',
-            'marginBottom': '12px',
-            'color': '#6c757d',
-            'padding': '6px 10px',
-            'backgroundColor': 'rgba(108, 117, 125, 0.1)',
-            'borderRadius': '4px',
-            'border': '1px solid rgba(108, 117, 125, 0.2)'
-        }),
-
-        # Full-width chart (no side table anymore)
-        html.Div([
-            html.Div(
-                dcc.Graph(
-                    id='price-graph',
-                    figure=placeholder_fig("Price history will appear here"),
-                    config={'displayModeBar': False},
-                    style={'width': '100%', 'height': '700px'}
-                ),
-                className="panel",
-                style={'flex': '1 1 0%', 'minWidth': '0'}
-            ),
+            # ─── LEFT PANEL: the option‑chain graph ───
             html.Div(
                 dcc.Graph(
                     id='oi-graph',
                     figure=placeholder_fig("Type a ticker and press Enter"),
-                    config={'displayModeBar': False},
-                    style={'width': '100%', 'height': '700px'}
+                    config={'displayModeBar': False}
                 ),
                 className="panel",
-                style={'flex': '1 1 0%', 'minWidth': '0', 'marginLeft': '16px'}
+                style={'flex': '3 1 0px', 'minWidth': '0'}
             ),
+
+            # ─── RIGHT PANEL: the Info Panel ──────────
+            html.Div(
+                [
+                    html.H3("Info Panel", style={'textAlign': 'center', 'marginTop': 0}),
+
+                    dcc.Tabs(
+                        id='info-tabs',
+                        value='news',
+                        style={
+                            'backgroundColor': '#1a1a1a',
+                            'borderBottom': '1px solid #333',
+                            'marginBottom': '12px'
+                        },
+                        children=[
+                            dcc.Tab(
+                                label='📰 Top News',
+                                value='news',
+                                style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#222',
+                                    'color': '#aaa',
+                                    'border': 'none',
+                                    'borderBottom': '2px solid transparent'
+                                },
+                                selected_style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#111',
+                                    'color': '#fff',
+                                    'fontWeight': 'bold',
+                                    'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                                }
+                            ),
+                            dcc.Tab(
+                                label='💼 Insider Transactions',
+                                value='insiders',
+                                style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#222',
+                                    'color': '#aaa',
+                                    'border': 'none',
+                                    'borderBottom': '2px solid transparent'
+                                },
+                                selected_style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#111',
+                                    'color': '#fff',
+                                    'fontWeight': 'bold',
+                                    'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                                }
+                            ),
+                            dcc.Tab(
+                                label='🏛️ Institutional Holders',
+                                value='holders',
+                                style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#222',
+                                    'color': '#aaa',
+                                    'border': 'none',
+                                    'borderBottom': '2px solid transparent'
+                                },
+                                selected_style={
+                                    'padding': '8px 16px',
+                                    'backgroundColor': '#111',
+                                    'color': '#fff',
+                                    'fontWeight': 'bold',
+                                    'borderBottom': f'2px solid {ThemeColors.ACCENT}'
+                                }
+                            ),
+                        ]
+                    ),
+
+                    html.Div(
+                        id='info-content',
+                        style={
+                            'overflowY': 'auto',
+                            'maxHeight': f'{GRAPH_HEIGHT}px',
+                            'padding': '8px',
+                            'backgroundColor': '#111',
+                            'borderRadius': '4px'
+                        }
+                    )
+                ],
+                className="panel",
+                style={
+                    'flex': '2 1 0px',
+                    'minWidth': '0',
+                    'marginLeft': '24px',
+                    'borderLeft': f'1px solid {ThemeColors.TEXT_PRIMARY}'
+                }
+            ),
+
         ], style={
             'display': 'flex',
-            'gap': '16px',
-            'alignItems': 'stretch',
-            'width': '100%'
+            'alignItems': 'flex-start',
+            'width': '100%',
+            'minWidth': '0'
         }),
 
     ], style={'padding': '20px'})
 
 
-# Enhanced graph callback with hybrid live/DB logic
+# ─── Graph callback ─────────────────────────────────────
 @dash.callback(
-    [Output('oi-graph', 'figure'),
-     Output('price-graph', 'figure'),
-     Output('data-source-indicator', 'children')],
+    Output('oi-graph', 'figure'),
     Input('ticker-input', 'n_submit'),
-    [State('ticker-input', 'value'),
-     State('use-live-data', 'value')],
+    Input('show-unusual', 'value'),
+    State('ticker-input', 'value'),
 )
-def update_graph(n_submit, symbol, live_list):
+def update_graph(n_submit, show_list, symbol):
     if not n_submit or not symbol:
-        return (
-            placeholder_fig("Type a ticker and press Enter"),
-            placeholder_fig("Price history will appear here"),
-            ""
+        return placeholder_fig("Type a ticker and press Enter")
+    return make_option_chain_figure(
+        symbol.strip().upper(),
+        show_unusual=('yes' in show_list)
+    )
+
+
+# ─── Info‐panel callback ────────────────────────────────
+@dash.callback(
+    Output('info-content', 'children'),
+    Input('info-tabs', 'value'),
+    Input('ticker-input', 'n_submit'),
+    State('ticker-input', 'value'),
+    prevent_initial_call=True
+)
+def render_info(tab, n_submit, symbol):
+    if not n_submit or not symbol:
+        return html.Div(
+            "Type a ticker and press Enter",
+            style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'}
         )
 
-    # normalize ticker (defensive)
-    if isinstance(symbol, list):
-        symbol = symbol[0] if symbol else ""
-    if isinstance(symbol, str) and "," in symbol:
-        symbol = symbol.split(",")[0]
-    symbol = symbol.strip().upper()
+    sym = symbol.strip().upper()
 
-    # ----- LEFT: Price History (always from nightly pricehistory DB) -----
-    # default period for v1; we can add buttons later
-    period = "90d"
+    if tab == 'news':
+        items = get_top_news(sym)
+        return html.Div([
+            html.Div([
+                html.A(item['title'], href=item['link'], target='_blank',
+                       style={'fontWeight': 'bold', 'color': '#ffa'}),
+                html.Div(f"{item['provider']}  |  {item['date']}",
+                         style={'fontSize': '10px', 'opacity': 0.6}),
+                html.P(strip_html(item['summary']),
+                       style={'marginTop': '4px', 'marginBottom': '16px'})
+            ], style={
+                'borderBottom': '1px solid #333',
+                'paddingBottom': '12px'
+            })
+            for item in items
+        ], style={'paddingRight': '4px'})
 
-    info = get_ticker_info(symbol)
-    if not info:
-        price_fig = placeholder_fig(f"No price data for {symbol} (lookup failed)")
-        price_status = "⚠️ Price: not found"
-    else:
-        df_price = get_price_data(info["ticker_id"], period=period)
-        if df_price.empty:
-            price_fig = placeholder_fig(f"No OHLCV rows for {symbol}")
-            price_status = "⚠️ Price: 0 rows"
-        else:
-            price_fig = make_price_figure(
-                df_price, info, period=period, show_volume=True,
-                ema_periods=(20, 50, 100, 200), chart_type="candles"
+
+    elif tab == 'insiders':
+        df = get_insider_transactions(sym)
+
+        if df.empty:
+            return html.Div(
+                "No insider transactions data available",
+                style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'}
             )
-            price_status = "📈 Price: DB"
 
-    # ----- RIGHT: Options OI (DB by default, LIVE if toggled) -----
-    use_live = 'live' in (live_list or [])
-    show_unusual_flag = True  # always show annotations
+        # 1) drop either "URL" or "URL Text" if they exist
+        df = df.drop(columns=["URL", "URL Text", "Transaction", "Ownership"], errors="ignore")
 
-    in_db = ticker_in_db(symbol)
-    if use_live:
-        fig_options, error, _ = make_live_option_chain_figure(symbol, show_unusual=show_unusual_flag)
-        if error:
-            options_fig = placeholder_fig(f"Error fetching live: {error}")
-            options_status = "⚠️ Options: LIVE error"
-        else:
-            num_ann = len(getattr(fig_options.layout, "annotations", []) or [])
-            suffix = " (no unusual volume found)" if num_ann == 0 else f" ({num_ann} events)"
-            options_fig = fig_options
-            options_status = f"📡 Options: LIVE{suffix}"
+        # 2) build up our conditional‐style list
+        #    start by copying whatever you already have in INFO_BOX_TABLE
+        base_styles = INFO_BOX_TABLE.copy()
+        cond = base_styles.get("style_data_conditional", []).copy()
+        cond += [
 
-    elif in_db:
-        fig_options = make_option_chain_figure(symbol, show_unusual=show_unusual_flag)
-        num_ann = len(getattr(fig_options.layout, "annotations", []) or [])
-        suffix = " (no unusual volume found)" if num_ann == 0 else f" ({num_ann} events)"
-        options_fig = fig_options
-        options_status = f"💾 Options: DB{suffix}"
+            # any cell in the Text column containing "Sale" → red text
+            {
+                "if": {
+                    "filter_query": '{Text} contains "Sale"',
+                    "column_id": "Text",
+                },
+                "color": "#f54242",
+            },
 
-    else:
-        fig_options, error, _ = make_live_option_chain_figure(symbol, show_unusual=show_unusual_flag)
-        if error:
-            options_fig = placeholder_fig(f"{symbol} not in DB. Live error: {error}")
-            options_status = "⚠️ Options: DB miss → LIVE error"
-        else:
-            num_ann = len(getattr(fig_options.layout, "annotations", []) or [])
-            suffix = " (no unusual volume found)" if num_ann == 0 else f" ({num_ann} events)"
-            options_fig = fig_options
-            options_status = f"📡 Options: DB miss → LIVE{suffix}"
+            # any cell in the Text column containing "Purchase" → green text
+            {
+                "if": {
+                    "filter_query": '{Text} contains "Purchase"',
+                    "column_id": "Text",
+                },
+                "color": "#75f542",
+            },
+        ]
 
-    status_line = f"{price_status} | {options_status}"
-    return options_fig, price_fig, status_line
+        base_styles["style_data_conditional"] = cond
+
+        # 3) hand everything back to Dash
+        return dash_table.DataTable(
+            data=df.to_dict("records"),
+            columns=[{"name": c, "id": c} for c in df.columns],
+            **base_styles
+        )
+
+    elif tab == 'holders':
+        df = get_institutional_holders(sym)
+        if df.empty:
+            return html.Div("No institutional‐holders data available",
+                            style={'color': '#ccc', 'textAlign': 'center', 'marginTop': '40%'})
+        return dash_table.DataTable(
+            data=df.to_dict('records'),
+            columns=[{"name": c, "id": c} for c in df.columns],
+            **INFO_BOX_TABLE
+        )
+
+    return no_update
