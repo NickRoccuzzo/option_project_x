@@ -1,9 +1,16 @@
-import sqlite3
-import pandas as pd
+# File: option_project_x/pages/market_structure.py
+"""
+Top Plays page - displays ranked tickers based on market structure analysis.
+Shows call/put positioning with preview charts and filtering capabilities.
+"""
+
+import logging
+from pathlib import Path
+
 import dash
+import pandas as pd
+import sqlite3
 from dash import html, dcc, dash_table, Input, Output, State
-import plotly.graph_objects as go
-from datetime import datetime
 
 from option_project_x.themes.app_theme import (
     TABLE_STYLE_CELL,
@@ -15,89 +22,177 @@ from option_project_x.themes.app_theme import (
 )
 from option_project_x.scripts.utils import make_option_chain_figure
 
-# register this page with Dash
+# Configure logging
+logger = logging.getLogger(__name__)
+
+# Register page
 dash.register_page(__name__, path="/market-structure", name="Top Plays")
 
-# path to our SQLite database
-SQLITE_DB_PATH = "options.db"
+# Use Path for cross-platform compatibility
+SQLITE_DB_PATH = Path("options.db")
+
+# Month abbreviations
+MONTH_NAMES = {
+    '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr',
+    '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug',
+    '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'
+}
 
 
-def format_month_display(yyyy_mm):
+def format_month_display(yyyy_mm: str) -> str:
     """
     Convert YYYY-MM format to readable month name format.
-    Example: "2026-03" -> "Mar 2026", "2027-09" -> "Sep 2027"
+
+    Args:
+        yyyy_mm: Date string in YYYY-MM format
+
+    Returns:
+        Formatted string like "Mar 2026" or original if parsing fails
+
+    Examples:
+        >>> format_month_display("2026-03")
+        'Mar 2026'
     """
     try:
         year, month = yyyy_mm.split('-')
-        month_names = {
-            '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr',
-            '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug',
-            '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'
-        }
-        return f"{month_names.get(month, month)} {year}"
-    except:
-        return yyyy_mm  # fallback to original if parsing fails
+        return f"{MONTH_NAMES.get(month, month)} {year}"
+    except (ValueError, AttributeError):
+        return str(yyyy_mm)
 
 
-def load_market_structure():
+def load_market_structure() -> pd.DataFrame:
     """
-    Query the market_structure_report table and return a DataFrame
-    with formatted dates and sorted by rank (1, 2, 3, etc.).
-    Also:
-      - normalizes 'structure' (BULLISH/BEARISH) for reliable styling
-      - computes a dense rank (1..N) over final_score and exposes 'final_rank' like '1/N'
-      - adds 'rank_numeric' for proper sorting
-    """
-    conn = sqlite3.connect(SQLITE_DB_PATH)
-    df = pd.read_sql_query(
-        """
-        SELECT
-          ticker           AS symbol,
-          expiration_date,
-          structure,
-          pct_diff,
-          avg_oi,
-          days_to_expiry,
-          pairedness,
-          final_score
-        FROM market_structure_report
-        ORDER BY final_score DESC
-        """,
-        conn,
-        parse_dates=["expiration_date"]
-    )
-    conn.close()
+    Load market structure data from database.
 
-    # Format expiration_date as YYYY-MM-DD for display
+    Returns:
+        DataFrame with formatted dates, normalized structure values,
+        and computed ranks. Returns empty DataFrame if database unavailable.
+    """
+    if not SQLITE_DB_PATH.exists():
+        logger.warning(f"Database not found at {SQLITE_DB_PATH}")
+        return pd.DataFrame()
+
+    try:
+        with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
+            df = pd.read_sql_query(
+                """
+                SELECT
+                  ticker           AS symbol,
+                  expiration_date,
+                  structure,
+                  pct_diff,
+                  avg_oi,
+                  days_to_expiry,
+                  pairedness,
+                  final_score
+                FROM market_structure_report
+                ORDER BY final_score DESC
+                """,
+                conn,
+                parse_dates=["expiration_date"]
+            )
+    except Exception as e:
+        logger.error(f"Failed to load market structure data: {e}")
+        return pd.DataFrame()
+
+    if df.empty:
+        return df
+
+    # Format dates
     df["expiration_date"] = df["expiration_date"].dt.strftime("%Y-%m-%d")
 
-    # Normalize to ensure filter_query matches (e.g., "BULLISH"/"BEARISH")
-    if "structure" in df.columns:
-        df["structure"] = (
-            df["structure"]
-            .astype(str)
-            .str.strip()
-            .str.upper()
-        )
+    # Normalize structure column for consistent filtering
+    df["structure"] = (
+        df["structure"]
+        .astype(str)
+        .str.strip()
+        .str.upper()
+    )
 
-    # Compute global dense rank on final_score (highest score = rank 1)
+    # Compute ranks
     total_n = len(df)
-    if total_n:
+    if total_n > 0:
         ranks = df["final_score"].rank(ascending=False, method="dense").astype(int)
-        df["rank_numeric"] = ranks  # Add numeric rank for sorting
+        df["rank_numeric"] = ranks
         df["final_rank"] = ranks.astype(str) + f"/{total_n}"
     else:
         df["rank_numeric"] = 0
         df["final_rank"] = ""
 
-    # Sort by numeric rank instead of pairedness
+    # Sort by rank
     df = df.sort_values("rank_numeric")
 
     return df
 
 
+def get_month_options(df: pd.DataFrame, search_term: str = "") -> list:
+    """
+    Generate dropdown options for month filtering with counts.
+
+    Args:
+        df: Market structure DataFrame
+        search_term: Optional search term to filter tickers
+
+    Returns:
+        List of dicts with 'label' and 'value' keys for dropdown
+    """
+    if df.empty:
+        return []
+
+    # Apply search filter if provided
+    if search_term:
+        term = search_term.strip().upper()
+        df = df[df["symbol"].str.upper().str.contains(term, na=False)]
+
+    # Extract YYYY-MM from expiration dates
+    df["expiry_month"] = df["expiration_date"].str[:7]
+    months = sorted(df["expiry_month"].dropna().unique())
+
+    # Build options with readable names and counts
+    options = []
+    for month in months:
+        count = len(df[df['expiry_month'] == month])
+        readable_month = format_month_display(month)
+        options.append({
+            "label": f"{readable_month} ({count})",
+            "value": month
+        })
+
+    return options
+
+
+def filter_data(df: pd.DataFrame, search_term: str = "", selected_month: str = "") -> pd.DataFrame:
+    """
+    Apply search and month filters to DataFrame.
+
+    Args:
+        df: Market structure DataFrame
+        search_term: Ticker search string
+        selected_month: Month filter in YYYY-MM format
+
+    Returns:
+        Filtered DataFrame sorted by rank
+    """
+    if df.empty:
+        return df
+
+    # Search filter
+    if search_term:
+        term = search_term.strip().upper()
+        df = df[df["symbol"].str.upper().str.contains(term, na=False)]
+
+    # Month filter
+    if selected_month:
+        df["expiry_month"] = df["expiration_date"].str[:7]
+        df = df[df["expiry_month"] == selected_month]
+        df = df.drop(columns=["expiry_month"], errors="ignore")
+
+    # Always sort by rank
+    return df.sort_values("rank_numeric")
+
+
 layout = html.Div([
-    # More compact explanatory text
+    # Info banner
     html.P(
         "C:P Ranks closer to '1' are more ideal and dependable plays. Not all tickers pass the threshold",
         style={
@@ -116,21 +211,21 @@ layout = html.Div([
     html.Div([
         # Left panel: filters + table
         html.Div([
-            # Compact filter controls in a single row
+            # Filter controls
             html.Div([
-                # Month filter dropdown (left side)
+                # Month filter
                 html.Div([
                     html.Span("Month:", style={
                         "fontSize": "11px",
                         "fontWeight": "bold",
                         "color": "white",
                         "marginRight": "6px",
-                        "lineHeight": "28px"  # Align with dropdown height
+                        "lineHeight": "28px"
                     }),
                     dcc.Dropdown(
                         id="ms-month-dropdown",
-                        options=[],  # populated by callback
-                        value=None,  # None = show all months
+                        options=[],
+                        value=None,
                         placeholder="All Months",
                         clearable=True,
                         style={
@@ -146,7 +241,7 @@ layout = html.Div([
                     "marginRight": "15px"
                 }),
 
-                # Search input (right side)
+                # Search input
                 html.Div([
                     html.Span("Search:", style={
                         "fontSize": "11px",
@@ -160,6 +255,7 @@ layout = html.Div([
                         type="text",
                         value="",
                         placeholder="Ticker...",
+                        debounce=True,
                         style={
                             "width": "120px",
                             "padding": "4px 8px",
@@ -185,7 +281,7 @@ layout = html.Div([
                 "border": "1px solid #495057"
             }),
 
-            # Much more compact DataTable with optimized column widths
+            # Data table
             dash_table.DataTable(
                 id="ms-table",
                 columns=[
@@ -195,32 +291,31 @@ layout = html.Div([
                     {"name": "% Diff", "id": "pct_diff"},
                     {"name": "Avg OI", "id": "avg_oi"},
                     {"name": "DTE", "id": "days_to_expiry"},
-                    {"name": "C:P", "id": "pairedness"},  # Shortened header
-                    {"name": "Score", "id": "final_score"},  # Shortened header
+                    {"name": "C:P", "id": "pairedness"},
+                    {"name": "Score", "id": "final_score"},
                     {"name": "Rank", "id": "final_rank"},
                 ],
                 data=[],
-                page_size=25,  # Show more rows in same space
+                page_size=25,
                 sort_action="native",
                 hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score", "rank_numeric"],
                 style_table={
                     **TABLE_STYLE_TABLE,
-                    "fontSize": "11px"  # Smaller font
+                    "fontSize": "11px"
                 },
                 style_cell={
                     **TABLE_STYLE_CELL,
                     "fontSize": "11px",
-                    "padding": "4px 6px",  # Reduced padding
+                    "padding": "4px 6px",
                     "textAlign": "center",
-                    "height": "28px",  # Compact row height
+                    "height": "28px",
                     "lineHeight": "1.2"
                 },
-                # Optimized column widths for compact display
                 style_cell_conditional=[
                     {"if": {"column_id": "symbol"}, "width": "60px", "maxWidth": "60px"},
                     {"if": {"column_id": "expiration_date"}, "width": "85px", "maxWidth": "85px", "fontSize": "10px"},
                     {"if": {"column_id": "structure"}, "width": "65px", "maxWidth": "65px"},
-                    {"if": {"column_id": "pairedness"}, "width": "45px", "maxWidth": "45px"},  # Very compact for x.xx
+                    {"if": {"column_id": "pairedness"}, "width": "45px", "maxWidth": "45px"},
                     {"if": {"column_id": "final_rank"}, "width": "50px", "maxWidth": "50px", "fontSize": "10px"},
                 ],
                 style_header={
@@ -230,9 +325,8 @@ layout = html.Div([
                     "height": "25px",
                     "fontWeight": "bold"
                 },
-                # ORDER MATTERS:
                 style_data_conditional=[
-                    # 1) Active/Selected states — non-destructive (no background)
+                    # Active/selected states (non-destructive)
                     {
                         "if": {"state": "active"},
                         "border": "1px solid #8A2BE2",
@@ -245,8 +339,7 @@ layout = html.Div([
                         "outline": "none",
                         "backgroundColor": "transparent",
                     },
-
-                    # 2) Row highlights FIRST (so cell colors can override later)
+                    # Row highlights
                     {
                         "if": {"filter_query": "{final_score} > 8"},
                         "backgroundColor": "rgba(40, 167, 69, 0.1)",
@@ -257,29 +350,27 @@ layout = html.Div([
                         "backgroundColor": "rgba(255, 193, 7, 0.1)",
                         "color": "black",
                     },
-
-                    # 3) Reset inheritance for the 'structure' column so row-level rules don't bleed through
+                    # Reset for structure column
                     {
                         "if": {"column_id": "structure"},
                         "backgroundColor": "transparent",
                         "color": "inherit"
                     },
-
-                    # 4) Theme-provided BULLISH/BEARISH rules (green/red) — LAST so they win
+                    # Theme BULLISH/BEARISH colors (must be last)
                     *TABLE_STYLE_DATA_CONDITIONAL,
                 ]
             )
         ],
             className="panel",
-            style={"flex": "1", "paddingRight": "15px"}),  # Reduced padding
+            style={"flex": "1", "paddingRight": "15px"}),
 
-        # Right panel: preview (slightly more compact)
+        # Right panel: preview
         html.Div([
-            html.H3("Preview", style={  # Shorter title
+            html.H3("Preview", style={
                 "textAlign": "center",
                 "color": ThemeColors.TEXT_PRIMARY,
                 "marginBottom": "10px",
-                "fontSize": "16px"  # Smaller heading
+                "fontSize": "16px"
             }),
             dcc.Graph(
                 id="ms-preview-graph",
@@ -288,84 +379,57 @@ layout = html.Div([
             )
         ],
             className="panel",
-            style={"flex": "1", "paddingLeft": "15px"})  # Reduced padding
+            style={"flex": "1", "paddingLeft": "15px"})
     ],
         style={
             "display": "flex",
             "flexDirection": "row",
             "alignItems": "flex-start",
-            "marginTop": "15px"  # Reduced margin
+            "marginTop": "15px"
         }),
 
-], style={"padding": "15px"})  # Reduced overall padding
+], style={"padding": "15px"})
 
 
-# ------------------------------------------------------------------------------
-# Enhanced callback: Build month dropdown options with readable names and counts
-# ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-month-dropdown", "options"),
     Input("ms-search", "value")
 )
-def populate_month_dropdown(search_value):
+def populate_month_dropdown(search_value: str) -> list:
     """
-    Create dropdown options with readable month names and counts.
-    Format: "Mar 2026 (15)" where 15 is the count of entries for that month.
+    Populate month dropdown with available months and counts.
+
+    Args:
+        search_value: Current search filter value
+
+    Returns:
+        List of dropdown options with readable month names and counts
     """
     df = load_market_structure()
-    if search_value:
-        term = (search_value or "").strip().upper()
-        df = df[df["symbol"].str.upper().str.contains(term)]
-
-    # expiration_date is YYYY-MM-DD string; derive YYYY-MM
-    df["expiry_month"] = df["expiration_date"].str[:7]
-    months = sorted(df["expiry_month"].unique())
-
-    # Create options with readable month names and counts
-    options = []
-    for month in months:
-        count = len(df[df['expiry_month'] == month])
-        readable_month = format_month_display(month)
-        options.append({
-            "label": f"{readable_month} ({count})",
-            "value": month
-        })
-
-    return options
+    return get_month_options(df, search_value or "")
 
 
-# ------------------------------------------------------------------------------
-# Callback: Populate & filter the market-structure table
-# ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-table", "data"),
     [Input("ms-search", "value"),
      Input("ms-month-dropdown", "value")]
 )
-def update_ms_data(search_value, selected_month):
+def update_ms_data(search_value: str, selected_month: str) -> list:
     """
-    Load and filter the market structure DataFrame, maintaining rank-based sorting.
+    Update table data based on filters.
+
+    Args:
+        search_value: Ticker search string
+        selected_month: Selected month in YYYY-MM format
+
+    Returns:
+        List of dicts representing filtered table rows
     """
     df = load_market_structure()
-
-    if search_value:
-        term = (search_value or "").strip().upper()
-        df = df[df["symbol"].str.upper().str.contains(term)]
-
-    if selected_month:
-        df["expiry_month"] = df["expiration_date"].str[:7]
-        df = df[df["expiry_month"] == selected_month]
-        df = df.drop(columns=["expiry_month"], errors="ignore")
-
-    # Always sort by rank_numeric to maintain proper ranking order
-    df = df.sort_values("rank_numeric")
-
+    df = filter_data(df, search_value or "", selected_month or "")
     return df.to_dict("records")
 
 
-# ------------------------------------------------------------------------------
-# Enhanced Callback: Preview graph on row click with expiration highlighting
-# ------------------------------------------------------------------------------
 @dash.callback(
     Output("ms-preview-graph", "figure"),
     [Input("ms-table", "active_cell"),
@@ -374,42 +438,56 @@ def update_ms_data(search_value, selected_month):
      State("ms-table", "page_size")],
     prevent_initial_call=True
 )
-def update_preview(active_cell, rows, page_current, page_size):
+def update_preview(active_cell: dict, rows: list, page_current: int, page_size: int):
     """
-    Update the preview graph when a row is clicked, highlighting the selected expiration date.
-    Ensures the figure always re-autoscales to fit the new data.
+    Update preview graph when a row is clicked.
+
+    Args:
+        active_cell: Dict with 'row' key indicating clicked cell
+        rows: Current table data
+        page_current: Current page number (0-indexed)
+        page_size: Number of rows per page
+
+    Returns:
+        Plotly figure with highlighted expiration date
     """
     if not active_cell or not rows:
         return placeholder_fig("Select a ticker on the left")
 
+    # Calculate absolute row index
     page_current = page_current or 0
-    page_size = page_size or 25  # Updated to match new page_size
-
+    page_size = page_size or 25
     abs_idx = page_current * page_size + active_cell.get("row", 0)
 
+    # Validate index
     if abs_idx < 0 or abs_idx >= len(rows):
         return placeholder_fig("Select a ticker on the left")
 
+    # Extract row data
     row_data = rows[abs_idx]
     symbol = row_data.get("symbol")
-    expiration_date = row_data.get("expiration_date")  # YYYY-MM-DD
+    expiration_date = row_data.get("expiration_date")
     highlight_structure = (row_data.get("structure") or "").strip().upper()
 
     if not symbol:
         return placeholder_fig("Select a ticker on the left")
 
-    # Build the figure (structure-aware shading)
-    fig = make_option_chain_figure(
-        symbol=symbol,
-        show_unusual=True,
-        highlight_expiry=expiration_date,
-        highlight_structure=highlight_structure
-    )
+    try:
+        # Build figure with structure-aware highlighting
+        fig = make_option_chain_figure(
+            symbol=symbol,
+            show_unusual=True,
+            highlight_expiry=expiration_date,
+            highlight_structure=highlight_structure
+        )
 
-    # --- Force fresh autoscale (prevents "sticky" zoom) ---
-    fig.update_layout(uirevision=None, autosize=True)
-    fig.update_xaxes(autorange=True)
-    fig.update_yaxes(autorange=True)
-    fig.update_layout(yaxis2=dict(autorange=True))
+        # Force fresh autoscale (prevents sticky zoom)
+        fig.update_layout(uirevision=None, autosize=True)
+        fig.update_xaxes(autorange=True)
+        fig.update_yaxes(autorange=True)
+        fig.update_layout(yaxis2=dict(autorange=True))
 
-    return fig
+        return fig
+    except Exception as e:
+        logger.error(f"Failed to generate preview for {symbol}: {e}")
+        return placeholder_fig(f"Error loading {symbol}")

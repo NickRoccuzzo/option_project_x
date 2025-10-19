@@ -57,9 +57,9 @@ def layout():
     return html.Div([
         # Instructions
         html.P(
-            "Enter ticker below | Toggle 'Live Query' for real-time data",
+            "Enter ticker in the search bar below // Check 'Live Query' for to pull current data",
             style={
-                "fontSize": "11px",
+                "fontSize": "10px",
                 "fontStyle": "italic",
                 "marginBottom": "8px",
                 "color": ThemeColors.TEXT_PRIMARY
