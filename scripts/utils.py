@@ -17,6 +17,26 @@ SQLITE_DB_PATH = 'options.db'
 _FULLNAME_CACHE: dict[str, str] = {}
 
 
+def format_volume_compact(value: int) -> str:
+    """Format volume/OI as compact string: 1.2K, 45K, 2.1M"""
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:.1f}M".replace('.0M', 'M')
+    elif value >= 1_000:
+        return f"{value / 1_000:.1f}K".replace('.0K', 'K')
+    else:
+        return str(value)
+
+
+def format_money_compact(value: float) -> str:
+    """Format money as compact string: $1.2M, $45K, $832"""
+    if value >= 1_000_000:
+        return f"${value / 1_000_000:.1f}M".replace('.0M', 'M')
+    elif value >= 1_000:
+        return f"${value / 1_000:.1f}K".replace('.0K', 'K')
+    else:
+        return f"${int(value)}"
+
+
 def get_full_name(symbol: str) -> str:
     """Return the human-friendly name for a ticker (fallback to the symbol)."""
     sym = symbol.upper()
@@ -47,9 +67,56 @@ def get_tickers():
     return df['ticker'].tolist()
 
 
+def get_top_plays_rank(symbol: str) -> tuple[int | None, int | None]:
+    """
+    Get the Top Plays rank for a given symbol.
+    Returns (rank_numeric, total_count) or (None, None) if not found.
+    """
+    if not symbol:
+        return None, None
+
+    conn = sqlite3.connect(SQLITE_DB_PATH)
+    try:
+        # Get the symbol's final_score
+        score_query = """
+        SELECT final_score 
+        FROM market_structure_report 
+        WHERE ticker = ? 
+        LIMIT 1
+        """
+        score_result = pd.read_sql_query(score_query, conn, params=[symbol.upper()])
+
+        if score_result.empty:
+            return None, None
+
+        symbol_score = score_result['final_score'].iloc[0]
+
+        # Get total count and rank based on final_score
+        rank_query = """
+        SELECT 
+            COUNT(*) as total_count,
+            SUM(CASE WHEN final_score > ? THEN 1 ELSE 0 END) + 1 as rank_numeric
+        FROM market_structure_report
+        """
+        rank_result = pd.read_sql_query(rank_query, conn, params=[symbol_score])
+
+        if rank_result.empty:
+            return None, None
+
+        rank_numeric = int(rank_result['rank_numeric'].iloc[0])
+        total_count = int(rank_result['total_count'].iloc[0])
+
+        return rank_numeric, total_count
+
+    except Exception:
+        return None, None
+    finally:
+        conn.close()
+
+
 def get_option_data(symbol):
     """
-    Load the main option‐chain rows for a given symbol.
+    Load the main option chain rows for a given symbol.
     """
     conn = sqlite3.connect(SQLITE_DB_PATH)
     query = '''
@@ -76,16 +143,19 @@ def get_option_data(symbol):
 
 def get_unusual_volume(symbol):
     """
-    Load up to all the unusual volume annotations for a given ticker.
+    Load unusual volume data for a given ticker from database.
     """
     conn = sqlite3.connect(SQLITE_DB_PATH)
     query = '''
-    SELECT expiration_date, side, strike, volume
+    SELECT expiration_date, side, strike, volume, openInterest, total_spent
     FROM unusual_volume_report
     WHERE ticker = ?
     '''
     df = pd.read_sql_query(query, conn, params=[symbol])
     conn.close()
+
+    if df.empty:
+        return df
 
     df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
     return df
@@ -138,21 +208,15 @@ def get_last_price_and_change(symbol: str):
     return last, prev, change_abs, change_pct
 
 
-# ─── make_option_chain_figure (structure-colored highlight) ─────────────────────────
-# NOTE: parameter list now allows POSITIONAL args for compatibility with viewer.py
+# ─── make_option_chain_figure (structure-colored highlight) ───────────────────
 def make_option_chain_figure(
-    symbol: str,
-    show_unusual: bool = False,
-    highlight_expiry: str | None = None,     # YYYY-MM-DD
-    highlight_structure: str | None = None   # "BULLISH" | "BEARISH" | None
+        symbol: str,
+        show_unusual: bool = False,
+        highlight_expiry: str | None = None,  # YYYY-MM-DD
+        highlight_structure: str | None = None  # "BULLISH" | "BEARISH" | None
 ) -> go.Figure:
     """
-    Build and return the Plotly Figure for a given ticker.
-    Optionally overlays up to 5 unusual-volume annotations, and
-    subtly shades the selected expiration. The shade is:
-      - green for BULLISH
-      - red for BEARISH
-      - (fallback) faint purple if structure unknown
+    Build and return the Plotly Figure for a given ticker with inline unusual volume annotations.
     """
     symbol = (symbol or "").strip().upper()
     if not symbol or symbol not in get_tickers():
@@ -160,6 +224,9 @@ def make_option_chain_figure(
 
     # Robust last/prev and daily change
     last_price, prev_close, chg_abs, chg_pct = get_last_price_and_change(symbol)
+
+    # Get Top Plays rank
+    rank_numeric, total_count = get_top_plays_rank(symbol)
 
     # Load data
     df = get_option_data(symbol)
@@ -235,13 +302,13 @@ def make_option_chain_figure(
         )
     ])
 
-    # HIGHLIGHT EXPIRATION DATE — subtle colored band only (no icons/symbols)
+    # HIGHLIGHT EXPIRATION DATE – subtle colored band only (no icons/symbols)
     if highlight_idx is not None:
         # Determine shade by structure (fallback to gentle purple)
         structure = (highlight_structure or "").strip().upper()
         shade = {
-            "BULLISH": "rgba(50, 168, 82, 0.16)",   # green ~16% opacity
-            "BEARISH": "rgba(222, 53, 87, 0.16)",   # red   ~16% opacity
+            "BULLISH": "rgba(50, 168, 82, 0.16)",  # green ~16% opacity
+            "BEARISH": "rgba(222, 53, 87, 0.16)",  # red   ~16% opacity
         }.get(structure, "rgba(138, 43, 226, 0.12)")  # fallback subtle purple
 
         fig.add_vrect(
@@ -262,49 +329,78 @@ def make_option_chain_figure(
             annotation_font_color=ThemeColors.TEXT_PRIMARY
         )
 
-    # Unusual volume annotations (optional)
+    # Unusual volume annotations (inline on chart)
     if show_unusual:
         uv = get_unusual_volume(symbol)
-        pos_map = {lbl: i for i, lbl in enumerate(labels)}
-        count = 0
-        for _, row in uv.iterrows():
-            if count >= 5:
-                break
-            key = row['expiration_date'].strftime('%Y-%m-%d')
-            if key in pos_map:
-                is_call = row['side'].lower() == 'call'
-                ay = -30 if is_call else 30
-                border = ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
-                fig.add_annotation(
-                    x=pos_map[key], y=row['strike'],
-                    text=f"${row['strike']} {row['side'].title()} x{row['volume']}",
-                    showarrow=True, arrowhead=2, ax=0, ay=ay,
-                    bgcolor=ThemeColors.ANNOTATION_BG,
-                    bordercolor=border, borderwidth=2,
-                    font=dict(size=ThemeColors.ANNOTATION_FONT_SIZE, color=ThemeColors.TEXT_ON_DARK)
-                )
-                count += 1
+        if not uv.empty:
+            pos_map = {lbl: i for i, lbl in enumerate(labels)}
 
-        # Highlight the annotated points
-        for _, row in uv.iterrows():
-            key = row['expiration_date'].strftime('%Y-%m-%d')
-            if key in pos_map:
+            for _, row in uv.iterrows():
+                key = row['expiration_date'].strftime('%Y-%m-%d')
+                if key not in pos_map:
+                    continue
+
+                is_call = row['side'].lower() == 'call'
                 pos = pos_map[key]
+
+                # Format values compactly
+                vol_fmt = format_volume_compact(int(row['volume']))
+                oi_fmt = format_volume_compact(int(row['openInterest']))
+                spent_fmt = format_money_compact(float(row['total_spent']))
+
+                # Build multi-line annotation text
+                strike_line = f"${row['strike']:.0f} {row['side'].upper()}"
+                qty_line = f"Qty: {vol_fmt} / OI: {oi_fmt}"
+                spent_line = spent_fmt
+
+                annotation_text = f"{strike_line}<br>{qty_line}<br>{spent_line}"
+
+                # Position: calls above, puts below
+                ay = -40 if is_call else 40
+                border_color = ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
+
+                fig.add_annotation(
+                    x=pos,
+                    y=row['strike'],
+                    text=annotation_text,
+                    showarrow=True,
+                    arrowhead=2,
+                    arrowsize=1,
+                    arrowwidth=2,
+                    ax=0,
+                    ay=ay,
+                    bgcolor=ThemeColors.ANNOTATION_BG,
+                    bordercolor=border_color,
+                    borderwidth=2.5,
+                    borderpad=6,
+                    font=dict(
+                        size=10,
+                        color=ThemeColors.TEXT_ON_DARK,
+                        family="Arial, sans-serif"
+                    ),
+                    align="center",
+                    opacity=0.95
+                )
+
+                # Highlight the point on the chart
                 fig.add_trace(
                     go.Scatter(
-                        x=[pos], y=[row['strike']], mode='markers', showlegend=False,
+                        x=[pos],
+                        y=[row['strike']],
+                        mode='markers',
+                        showlegend=False,
                         marker=dict(
-                            size=20, symbol='circle',
-                            color=ThemeColors.POSITIVE_COLOR if row['side'].lower() == 'call'
-                            else ThemeColors.NEGATIVE_COLOR,
-                            line=dict(width=2, color=ThemeColors.TEXT_ON_DARK)
+                            size=22,
+                            symbol='circle',
+                            color=ThemeColors.POSITIVE_COLOR if is_call else ThemeColors.NEGATIVE_COLOR,
+                            line=dict(width=3, color=ThemeColors.TEXT_ON_DARK),
+                            opacity=0.9
                         ),
-                        hovertemplate='Strike: $%{y:.2f}<br>Date: ' + key +
-                                      '<br>Vol: ' + str(row['volume']) + '<extra></extra>'
+                        hovertemplate=f'<b>UNUSUAL VOLUME</b><br>Strike: ${row["strike"]:.2f}<br>Volume: {vol_fmt}<br>OI: {oi_fmt}<br>Spent: {spent_fmt}<extra></extra>'
                     )
                 )
 
-    # Layout & title
+    # Layout & title with Top Plays integration
     full_name = get_full_name(symbol)
     fig.update_layout(**build_option_chain_layout(
         symbol=symbol,
@@ -314,7 +410,7 @@ def make_option_chain_figure(
         labels=labels
     ))
 
-    # Build colored % span for the title
+    # Build enhanced title with Top Plays rank
     safe_name = escape(full_name)
     TICKER_SIZE_PX = 22
     NAME_SIZE_PX = 14
@@ -325,11 +421,7 @@ def make_option_chain_figure(
     price_html = ""
     if last_price is not None:
         price_html = f"${last_price:,.2f}"
-        # include colored pct if available
-        # (color chosen inside title html)
-        # — leave as-is; annotation already shows Last Price on the chart
-        # but the title can show % change when present
-        chg_abs, chg_pct = get_last_price_and_change(symbol)[2:]
+        # Include colored % change if available
         if chg_pct is not None:
             if chg_pct > 0:
                 pct_color = ThemeColors.POSITIVE_COLOR
@@ -340,10 +432,17 @@ def make_option_chain_figure(
             pct_html = f"<span style='color:{pct_color}'>{chg_pct:+.2f}%</span>"
             price_html = f"{price_html} ({pct_html})"
 
-    # Compose final title; include expiry as plain text (no emoji)
+    # Compose final title with Top Plays rank integration
     title_parts = [f"{ticker_html} | {name_html}"]
     if price_html:
         title_parts.append(price_html)
+
+    # Add Top Plays rank if available
+    if rank_numeric is not None and total_count is not None:
+        rank_color = ThemeColors.POSITIVE_COLOR if rank_numeric <= 50 else ThemeColors.TEXT_PRIMARY
+        rank_html = f"<span style='color:{rank_color}'>Top Plays Rank: #{rank_numeric}/{total_count}</span>"
+        title_parts.append(rank_html)
+
     if highlight_expiry:
         title_parts.append(f"Expiry: {highlight_expiry}")
 
@@ -372,10 +471,10 @@ def get_top_news(symbol: str) -> list[dict]:
         pubDate = c.get("pubDate")
         date = (
             pd.to_datetime(pubDate)
-              .strftime("%b %d, %Y %I:%M %p")
+            .strftime("%b %d, %Y %I:%M %p")
             if pubDate else "Unknown date"
         )
-        summary  = c.get("summary") or c.get("description", "")
+        summary = c.get("summary") or c.get("description", "")
         # robust link extraction
         link = ""
         click = c.get("clickThroughUrl")
@@ -385,11 +484,11 @@ def get_top_news(symbol: str) -> list[dict]:
             link = c.get("previewUrl") or c.get("canonicalUrl", {}).get("url", "")
 
         out.append({
-            "title":    title,
+            "title": title,
             "provider": provider,
-            "date":     date,
-            "summary":  summary,
-            "link":     link
+            "date": date,
+            "summary": summary,
+            "link": link
         })
     return out
 
@@ -426,8 +525,8 @@ def get_insider_transactions(symbol: str) -> pd.DataFrame:
 
     # 5) Strip off the time from Start Date
     if "Start Date" in df.columns:
-        df["Start Date"] = pd.to_datetime(df["Start Date"])\
-                              .dt.strftime("%Y-%m-%d")
+        df["Start Date"] = pd.to_datetime(df["Start Date"]) \
+            .dt.strftime("%Y-%m-%d")
 
     return df
 
@@ -450,13 +549,13 @@ def get_institutional_holders(symbol: str) -> pd.DataFrame:
 
     df = raw.rename(columns={
         "Date Reported": "Report Date",
-        "pctHeld":       "Pct Held",
-        "pctChange":     "Pct Change"
+        "pctHeld": "Pct Held",
+        "pctChange": "Pct Change"
     }).copy()
 
     # already string-formatted date, but just in case:
-    df["Report Date"] = pd.to_datetime(df["Report Date"])\
-                            .dt.strftime("%Y-%m-%d")
+    df["Report Date"] = pd.to_datetime(df["Report Date"]) \
+        .dt.strftime("%Y-%m-%d")
 
     # format money & pct/number columns
     df["Value"] = df["Value"].astype(int).map("${:,}".format)
