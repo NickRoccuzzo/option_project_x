@@ -1,40 +1,63 @@
 # File: option_project_x/pages/viewer.py
-import numpy as np
+"""
+Home page viewer for option chain visualization.
+Supports both cached database and live yfinance queries.
+"""
+
+import logging
+from pathlib import Path
+
 import dash
 import pandas as pd
 import sqlite3
-import plotly.graph_objects as go
-import yfinance as yf
 from dash import html, dcc, Input, Output, State
 
 from option_project_x.scripts.utils import make_option_chain_figure
 from option_project_x.scripts.live_query import make_live_option_chain_figure
 from option_project_x.themes.app_theme import placeholder_fig, ThemeColors
 
-# Register this file as a Dash page
+# Configure logging
+logger = logging.getLogger(__name__)
+
+# Register as Dash page
 dash.register_page(__name__, path='/', name='Home')
 
-SQLITE_DB_PATH = 'options.db'
+# Use Path for cross-platform compatibility
+SQLITE_DB_PATH = Path('options.db')
 
 
 def ticker_in_db(ticker: str) -> bool:
-    """Check if ticker exists in the database."""
-    if not ticker:
+    """
+    Check if ticker exists in the database.
+
+    Args:
+        ticker: Stock symbol to check
+
+    Returns:
+        True if ticker exists in database, False otherwise
+    """
+    if not ticker or not SQLITE_DB_PATH.exists():
         return False
-    conn = sqlite3.connect(SQLITE_DB_PATH)
-    df = pd.read_sql_query(
-        "SELECT COUNT(*) as cnt FROM option_chain WHERE ticker = ?",
-        conn,
-        params=[ticker.upper()]
-    )
-    conn.close()
-    return df['cnt'].iloc[0] > 0
+
+    try:
+        with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
+            df = pd.read_sql_query(
+                "SELECT 1 FROM option_chain WHERE ticker = ? LIMIT 1",
+                conn,
+                params=[ticker.upper()]
+            )
+            return not df.empty
+    except Exception as e:
+        logger.warning(f"Database check failed for {ticker}: {e}")
+        return False
 
 
 def layout():
+    """Generate the page layout."""
     return html.Div([
+        # Instructions
         html.P(
-            "Enter ticker below | Toggle 'Live Query' for real-time data |",
+            "Enter ticker below | Toggle 'Live Query' for real-time data",
             style={
                 "fontSize": "11px",
                 "fontStyle": "italic",
@@ -43,13 +66,14 @@ def layout():
             }
         ),
 
-        # ticker entry + controls in a cleaner row
+        # Input controls
         html.Div([
             dcc.Input(
                 id='ticker-input',
                 type='text',
                 value='',
                 placeholder="(AAPL, MSFT, etc...)",
+                debounce=True,  # Only trigger on Enter or blur
                 style={
                     'width': '200px',
                     'marginRight': '15px',
@@ -60,7 +84,6 @@ def layout():
                     'color': 'white'
                 }
             ),
-
             dcc.Checklist(
                 id='use-live-data',
                 options=[{'label': ' Live Query', 'value': 'live'}],
@@ -80,18 +103,21 @@ def layout():
         }),
 
         # Status indicator
-        html.Div(id='data-source-indicator', style={
-            'fontSize': '11px',
-            'fontStyle': 'italic',
-            'marginBottom': '12px',
-            'color': '#6c757d',
-            'padding': '6px 10px',
-            'backgroundColor': 'rgba(108, 117, 125, 0.1)',
-            'borderRadius': '4px',
-            'border': '1px solid rgba(108, 117, 125, 0.2)'
-        }),
+        html.Div(
+            id='data-source-indicator',
+            style={
+                'fontSize': '11px',
+                'fontStyle': 'italic',
+                'marginBottom': '12px',
+                'color': '#6c757d',
+                'padding': '6px 10px',
+                'backgroundColor': 'rgba(108, 117, 125, 0.1)',
+                'borderRadius': '4px',
+                'border': '1px solid rgba(108, 117, 125, 0.2)'
+            }
+        ),
 
-        # Full-width chart (no side table anymore)
+        # Chart container
         html.Div(
             dcc.Graph(
                 id='oi-graph',
@@ -106,7 +132,6 @@ def layout():
     ], style={'padding': '20px'})
 
 
-# Enhanced graph callback with hybrid live/DB logic
 @dash.callback(
     [Output('oi-graph', 'figure'),
      Output('data-source-indicator', 'children')],
@@ -115,52 +140,114 @@ def layout():
      State('use-live-data', 'value')],
 )
 def update_graph(n_submit, symbol, live_list):
+    """
+    Update the option chain graph based on user input.
+
+    Args:
+        n_submit: Number of times Enter was pressed
+        symbol: Ticker symbol entered by user
+        live_list: List containing 'live' if live query is enabled
+
+    Returns:
+        Tuple of (figure, status_message)
+    """
+    # Initial state - no input yet
     if not n_submit or not symbol:
         return placeholder_fig("Type a ticker and press Enter"), ""
 
-    # normalize input (defensive)
-    if isinstance(symbol, list):
-        symbol = symbol[0] if symbol else ""
-    if isinstance(symbol, str) and "," in symbol:
-        symbol = symbol.split(",")[0]
-    symbol = symbol.strip().upper()
+    # Sanitize input
+    symbol = _sanitize_symbol(symbol)
+    if not symbol:
+        msg = "⚠️ Invalid ticker symbol"
+        return placeholder_fig(msg), msg
 
     use_live = 'live' in (live_list or [])
-    show_unusual_flag = True  # <-- always show annotations
+    show_unusual = True  # Always show unusual volume annotations
 
-    # Debug logging (optional)
-    import logging
-    logger = logging.getLogger(__name__)
-    logger.info(f"Viewer callback: symbol={symbol}, show_unusual={show_unusual_flag}, use_live={use_live}")
+    logger.info(f"Viewer query: symbol={symbol}, use_live={use_live}")
 
+    # Live query mode
+    if use_live:
+        return _handle_live_query(symbol, show_unusual)
+
+    # Check database first
     in_db = ticker_in_db(symbol)
 
-    if use_live:
-        fig, error, source = make_live_option_chain_figure(symbol, show_unusual=show_unusual_flag)
-        if error:
-            indicator = f"⚠️ Error fetching live data: {error}"
-            return placeholder_fig(indicator), indicator
+    if in_db:
+        return _handle_db_query(symbol, show_unusual)
 
-        # (optional) show whether any callouts were actually found
-        num_annotations = len(getattr(fig.layout, "annotations", []) or [])
-        flow_status = " (no unusual volume found)" if num_annotations == 0 else f" ({num_annotations} events)"
-        indicator = f"📡 Showing LIVE data for {symbol}{flow_status}"
-        return fig, indicator
+    # Not in DB - fall back to live
+    return _handle_fallback_query(symbol, show_unusual)
 
-    elif in_db:
-        fig = make_option_chain_figure(symbol, show_unusual=show_unusual_flag)
+
+def _sanitize_symbol(symbol) -> str:
+    """
+    Clean and validate ticker symbol input.
+
+    Args:
+        symbol: Raw user input
+
+    Returns:
+        Cleaned uppercase symbol or empty string if invalid
+    """
+    # Handle list input (shouldn't happen, but be defensive)
+    if isinstance(symbol, list):
+        symbol = symbol[0] if symbol else ""
+
+    # Handle comma-separated input (take first)
+    if isinstance(symbol, str) and "," in symbol:
+        symbol = symbol.split(",")[0]
+
+    # Clean and validate
+    symbol = str(symbol).strip().upper()
+
+    # Basic validation - alphanumeric and common ticker chars only
+    if not symbol or not all(c.isalnum() or c in '-.' for c in symbol):
+        return ""
+
+    return symbol
+
+
+def _handle_live_query(symbol: str, show_unusual: bool) -> tuple:
+    """Handle live data query from yfinance."""
+    fig, error, _ = make_live_option_chain_figure(symbol, show_unusual=show_unusual)
+
+    if error:
+        indicator = f"⚠️ Error fetching live data: {error}"
+        return placeholder_fig(indicator), indicator
+
+    num_annotations = len(getattr(fig.layout, "annotations", []) or [])
+    flow_status = " (no unusual volume)" if num_annotations == 0 else f" ({num_annotations} events)"
+    indicator = f"📡 Showing LIVE data for {symbol}{flow_status}"
+
+    return fig, indicator
+
+
+def _handle_db_query(symbol: str, show_unusual: bool) -> tuple:
+    """Handle cached database query."""
+    try:
+        fig = make_option_chain_figure(symbol, show_unusual=show_unusual)
         num_annotations = len(getattr(fig.layout, "annotations", []) or [])
-        flow_status = " (no unusual volume found)" if num_annotations == 0 else f" ({num_annotations} events)"
+        flow_status = " (no unusual volume)" if num_annotations == 0 else f" ({num_annotations} events)"
         indicator = f"💾 Showing cached data for {symbol}{flow_status}"
-        return fig, indicator
 
-    else:
-        fig, error, source = make_live_option_chain_figure(symbol, show_unusual=show_unusual_flag)
-        if error:
-            indicator = f"⚠️ {symbol} not in database. Error fetching live: {error}"
-            return placeholder_fig(indicator), indicator
-
-        num_annotations = len(getattr(fig.layout, "annotations", []) or [])
-        flow_status = " (no unusual volume found)" if num_annotations == 0 else f" ({num_annotations} events)"
-        indicator = f"📡 {symbol} not in database → Showing LIVE data instead{flow_status}"
         return fig, indicator
+    except Exception as e:
+        logger.error(f"Database query failed for {symbol}: {e}")
+        # Fall back to live on DB error
+        return _handle_fallback_query(symbol, show_unusual)
+
+
+def _handle_fallback_query(symbol: str, show_unusual: bool) -> tuple:
+    """Handle fallback to live query when not in database."""
+    fig, error, _ = make_live_option_chain_figure(symbol, show_unusual=show_unusual)
+
+    if error:
+        indicator = f"⚠️ {symbol} not in database. Error fetching live: {error}"
+        return placeholder_fig(indicator), indicator
+
+    num_annotations = len(getattr(fig.layout, "annotations", []) or [])
+    flow_status = " (no unusual volume)" if num_annotations == 0 else f" ({num_annotations} events)"
+    indicator = f"📡 {symbol} not in database → Showing LIVE data{flow_status}"
+
+    return fig, indicator
