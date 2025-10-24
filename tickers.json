@@ -1596,10 +1596,6 @@
         "full_name": "Monster Beverage Corporation"
       },
       {
-        "symbol": "SHOT",
-        "full_name": "Safety Shot Inc"
-      },
-      {
         "symbol": "STKL",
         "full_name": "Sunopta, Inc"
       },
@@ -2742,6 +2738,10 @@
       {
         "symbol": "CLSK",
         "full_name": "CleanSpark, Inc."
+      },
+      {
+        "symbol": "BNKK",
+        "full_name": "Bonk Inc"
       },
       {
         "symbol": "CRCL",
