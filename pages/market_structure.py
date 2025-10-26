@@ -1,4 +1,3 @@
-# File: option_project_x/pages/market_structure.py
 """
 Top Plays page - displays ranked tickers based on market structure analysis.
 Shows call/put positioning with preview charts and filtering capabilities.
@@ -309,7 +308,9 @@ layout = html.Div([
                     "padding": "4px 6px",
                     "textAlign": "center",
                     "height": "28px",
-                    "lineHeight": "1.2"
+                    "lineHeight": "1.2",
+                    "color": "#ffffff",  # White text for all cells
+                    "backgroundColor": "transparent"
                 },
                 style_cell_conditional=[
                     {"if": {"column_id": "symbol"}, "width": "60px", "maxWidth": "60px"},
@@ -323,7 +324,8 @@ layout = html.Div([
                     "fontSize": "10px",
                     "padding": "4px 6px",
                     "height": "25px",
-                    "fontWeight": "bold"
+                    "fontWeight": "bold",
+                    "color": "#ffffff"  # White text for headers
                 },
                 style_data_conditional=[
                     # Active/selected states (non-destructive)
@@ -339,25 +341,28 @@ layout = html.Div([
                         "outline": "none",
                         "backgroundColor": "transparent",
                     },
-                    # Row highlights
-                    {
-                        "if": {"filter_query": "{final_score} > 8"},
-                        "backgroundColor": "rgba(40, 167, 69, 0.1)",
-                        "color": "black",
-                    },
-                    {
-                        "if": {"filter_query": "{pairedness} < 1.2"},
-                        "backgroundColor": "rgba(255, 193, 7, 0.1)",
-                        "color": "black",
-                    },
-                    # Reset for structure column
+                    # Remove the golden row highlights - keep cells clean
+                    # Reset for structure column BEFORE applying colors
                     {
                         "if": {"column_id": "structure"},
                         "backgroundColor": "transparent",
-                        "color": "inherit"
+                        "color": "#ffffff"  # Default white for structure column
                     },
                     # Theme BULLISH/BEARISH colors (must be last)
-                    *TABLE_STYLE_DATA_CONDITIONAL,
+                    {
+                        "if": {"filter_query": '{structure} = "BULLISH"', "column_id": "structure"},
+                        "backgroundColor": "#32a852",
+                        "color": "#ffffff",
+                        "fontWeight": "bold",
+                        "textAlign": "center",
+                    },
+                    {
+                        "if": {"filter_query": '{structure} = "BEARISH"', "column_id": "structure"},
+                        "backgroundColor": "#de3557",
+                        "color": "#ffffff",
+                        "fontWeight": "bold",
+                        "textAlign": "center",
+                    },
                 ]
             )
         ],

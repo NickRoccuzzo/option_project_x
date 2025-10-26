@@ -3,7 +3,7 @@
   position: relative;
   border: 2px solid #444;          /* subtle outline */
   border-radius: 5px;
-  background-color: '#7a7878';          /* match your dark theme */
+  background-color: #3a3f44;       /* darker greyish to match dropdown theme */
   transition:
     box-shadow 2.0s ease,
     transform 2.0s ease,
@@ -27,4 +27,32 @@
 .panel:focus-within {
   outline: 2px dashed rgba(18,89,243,0.72);
   outline-offset: 1.5px;
+}
+
+/* Override table background to match the darker theme */
+.dash-table-container {
+  background-color: #3a3f44 !important;
+}
+
+.dash-table-container .dash-spreadsheet-container {
+  background-color: #3a3f44 !important;
+}
+
+/* Make table cells blend with the darker background */
+.dash-table-container .dash-spreadsheet-inner table {
+  background-color: transparent !important;
+}
+
+/* Adjust table row backgrounds for better contrast on dark grey */
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr {
+  background-color: rgba(0, 0, 0, 0.15) !important;
+}
+
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr:hover {
+  background-color: rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Keep header slightly lighter for distinction */
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner th {
+  background-color: #2d3238 !important;
 }
