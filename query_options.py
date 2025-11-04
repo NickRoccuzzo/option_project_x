@@ -94,22 +94,42 @@ def pull_option_chain(ticker, expiration_date):
     puts[['volume', 'openInterest']] = puts[['volume', 'openInterest']].fillna(0)
 
                         # // OI‑Based Logic -->
+    # // OI‑Based Logic -->
     call_OI = calls[calls.openInterest > 0]
     put_OI = puts[puts.openInterest > 0]
 
-            # calls
+    # calls - get top 3
     if not call_OI.empty:
-        calls_sorted_by_OI = call_OI.sort_values('openInterest', ascending=False).iloc[0]
-        call_contract_with_largest_OI = (calls_sorted_by_OI.strike, calls_sorted_by_OI.volume, calls_sorted_by_OI.openInterest)
+        calls_sorted_by_OI = call_OI.sort_values('openInterest', ascending=False)
+        call_contract_with_largest_OI = (
+        calls_sorted_by_OI.iloc[0].strike, calls_sorted_by_OI.iloc[0].volume, calls_sorted_by_OI.iloc[0].openInterest)
+        call_contract_with_2nd_largest_OI = (calls_sorted_by_OI.iloc[1].strike, calls_sorted_by_OI.iloc[1].volume,
+                                             calls_sorted_by_OI.iloc[1].openInterest) if len(
+            calls_sorted_by_OI) > 1 else (None, 0.0, 0)
+        call_contract_with_3rd_largest_OI = (calls_sorted_by_OI.iloc[2].strike, calls_sorted_by_OI.iloc[2].volume,
+                                             calls_sorted_by_OI.iloc[2].openInterest) if len(
+            calls_sorted_by_OI) > 2 else (None, 0.0, 0)
     else:
         call_contract_with_largest_OI = (None, 0.0, 0)
+        call_contract_with_2nd_largest_OI = (None, 0.0, 0)
+        call_contract_with_3rd_largest_OI = (None, 0.0, 0)
 
-            # puts
+    # puts - get top 3
     if not put_OI.empty:
-        put_options_sorted_by_OI = put_OI.sort_values('openInterest', ascending=False).iloc[0]
-        put_contract_with_largest_OI = (put_options_sorted_by_OI.strike, put_options_sorted_by_OI.volume, put_options_sorted_by_OI.openInterest)
+        put_options_sorted_by_OI = put_OI.sort_values('openInterest', ascending=False)
+        put_contract_with_largest_OI = (
+        put_options_sorted_by_OI.iloc[0].strike, put_options_sorted_by_OI.iloc[0].volume,
+        put_options_sorted_by_OI.iloc[0].openInterest)
+        put_contract_with_2nd_largest_OI = (
+        put_options_sorted_by_OI.iloc[1].strike, put_options_sorted_by_OI.iloc[1].volume,
+        put_options_sorted_by_OI.iloc[1].openInterest) if len(put_options_sorted_by_OI) > 1 else (None, 0.0, 0)
+        put_contract_with_3rd_largest_OI = (
+        put_options_sorted_by_OI.iloc[2].strike, put_options_sorted_by_OI.iloc[2].volume,
+        put_options_sorted_by_OI.iloc[2].openInterest) if len(put_options_sorted_by_OI) > 2 else (None, 0.0, 0)
     else:
         put_contract_with_largest_OI = (None, 0.0, 0)
+        put_contract_with_2nd_largest_OI = (None, 0.0, 0)
+        put_contract_with_3rd_largest_OI = (None, 0.0, 0)
 
             # SUM of option chains 'openInterest'
     call_options_OI_sum = calls.openInterest.sum()
@@ -175,7 +195,11 @@ def pull_option_chain(ticker, expiration_date):
         "expiration_date": expiration_date,
         # Open Interest
         "call_contract_with_largest_OI": to_py_tuple(call_contract_with_largest_OI),
+        "call_contract_with_2nd_largest_OI": to_py_tuple(call_contract_with_2nd_largest_OI),
+        "call_contract_with_3rd_largest_OI": to_py_tuple(call_contract_with_3rd_largest_OI),
         "put_contract_with_largest_OI": to_py_tuple(put_contract_with_largest_OI),
+        "put_contract_with_2nd_largest_OI": to_py_tuple(put_contract_with_2nd_largest_OI),
+        "put_contract_with_3rd_largest_OI": to_py_tuple(put_contract_with_3rd_largest_OI),
         "call_options_OI_sum": int(call_options_OI_sum),
         "put_options_OI_sum": int(put_options_OI_sum),
         # Volume

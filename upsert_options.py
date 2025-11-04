@@ -10,28 +10,46 @@ engine = create_engine(DB_URL, echo=False)
 metadata = MetaData()
 
 # ─── option_chain ───────────────────────────────────────────────────────────────
+# ─── option_chain ───────────────────────────────────────────────────────────────
 option_chain = Table(
     "option_chain", metadata,
     Column("ticker",         String,  primary_key=True, nullable=False),
     Column("expiration_date",String,  primary_key=True, nullable=False),
     Column("sector",         String),
     Column("industry",       String),
+    # OI-based (largest by Open Interest)
     Column("call_strike_OI", Float),
     Column("call_volume_OI", Integer),
     Column("call_OI_OI",     Integer),
+    Column("call_strike_OI_2nd", Float),
+    Column("call_volume_OI_2nd", Integer),
+    Column("call_OI_OI_2nd", Integer),
+    Column("call_strike_OI_3rd", Float),
+    Column("call_volume_OI_3rd", Integer),
+    Column("call_OI_OI_3rd", Integer),
     Column("put_strike_OI",  Float),
     Column("put_volume_OI",  Integer),
     Column("put_OI_OI",      Integer),
+    Column("put_strike_OI_2nd", Float),
+    Column("put_volume_OI_2nd", Integer),
+    Column("put_OI_OI_2nd", Integer),
+    Column("put_strike_OI_3rd", Float),
+    Column("put_volume_OI_3rd", Integer),
+    Column("put_OI_OI_3rd", Integer),
+    # OI sums
     Column("call_OI_sum",    Integer),
     Column("put_OI_sum",     Integer),
+    # Volume-based (largest by Volume)
     Column("call_strike_vol",Float),
     Column("call_volume_vol",Integer),
     Column("call_OI_vol",    Integer),
     Column("put_strike_vol", Float),
     Column("put_volume_vol", Integer),
     Column("put_OI_vol",     Integer),
+    # Volume sums
     Column("call_vol_sum",   Float),
     Column("put_vol_sum",    Float),
+    # Unusual volume flags
     Column("call_unusualness",String),
     Column("put_unusualness", String),
 )
@@ -82,9 +100,21 @@ def upsert_rows(rows):
                 "call_strike_OI":    r["call_contract_with_largest_OI"][0],
                 "call_volume_OI":    r["call_contract_with_largest_OI"][1],
                 "call_OI_OI":        r["call_contract_with_largest_OI"][2],
+                "call_strike_OI_2nd": r["call_contract_with_2nd_largest_OI"][0],  # NEW
+                "call_volume_OI_2nd": r["call_contract_with_2nd_largest_OI"][1],  # NEW
+                "call_OI_OI_2nd": r["call_contract_with_2nd_largest_OI"][2],  # NEW
+                "call_strike_OI_3rd": r["call_contract_with_3rd_largest_OI"][0],  # NEW
+                "call_volume_OI_3rd": r["call_contract_with_3rd_largest_OI"][1],  # NEW
+                "call_OI_OI_3rd": r["call_contract_with_3rd_largest_OI"][2],  # NEW
                 "put_strike_OI":     r["put_contract_with_largest_OI"][0],
                 "put_volume_OI":     r["put_contract_with_largest_OI"][1],
                 "put_OI_OI":         r["put_contract_with_largest_OI"][2],
+                "put_strike_OI_2nd": r["put_contract_with_2nd_largest_OI"][0],  # NEW
+                "put_volume_OI_2nd": r["put_contract_with_2nd_largest_OI"][1],  # NEW
+                "put_OI_OI_2nd": r["put_contract_with_2nd_largest_OI"][2],  # NEW
+                "put_strike_OI_3rd": r["put_contract_with_3rd_largest_OI"][0],  # NEW
+                "put_volume_OI_3rd": r["put_contract_with_3rd_largest_OI"][1],  # NEW
+                "put_OI_OI_3rd": r["put_contract_with_3rd_largest_OI"][2],  # NEW
                 "call_OI_sum":       r["call_options_OI_sum"],
                 "put_OI_sum":        r["put_options_OI_sum"],
                 "call_strike_vol":   r["call_with_the_largest_volume"][0],

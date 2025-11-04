@@ -177,7 +177,7 @@ def calculate_sector_sentiment(top_plays_df: pd.DataFrame, unusual_df: pd.DataFr
         avg_score = group_data['final_score'].mean()
         avg_pairedness = group_data['pairedness'].mean()
 
-        # Calculate Top Plays sentiment
+        # Calculate Top Plays sentiment (BULLISH structure = bullish)
         if bullish_count + bearish_count > 0:
             top_plays_bullish_pct = (bullish_count / (bullish_count + bearish_count)) * 100
         else:
@@ -197,7 +197,7 @@ def calculate_sector_sentiment(top_plays_df: pd.DataFrame, unusual_df: pd.DataFr
             except KeyError:
                 pass  # No unusual volume for this group
 
-        # Calculate unusual volume sentiment
+        # Calculate unusual volume sentiment (CALL flow = bullish)
         total_unusual_flow = call_flow + put_flow
         if total_unusual_flow > 0:
             unusual_bullish_pct = (call_flow / total_unusual_flow) * 100
@@ -218,7 +218,18 @@ def calculate_sector_sentiment(top_plays_df: pd.DataFrame, unusual_df: pd.DataFr
             unusual_bullish_pct * weight_unusual
         )
 
+        # Apply ticker count normalization to avoid small-sample bias
+        # Sectors with more tickers get a confidence boost
+        confidence_factor = min(1.0, total_tickers / 10.0)  # Max confidence at 10+ tickers
+
+        # If we have low confidence (few tickers), pull toward neutral (50%)
+        combined_bullish_pct = (
+            combined_bullish_pct * confidence_factor +
+            50.0 * (1 - confidence_factor)
+        )
+
         # Determine overall sentiment
+        # Higher percentage = more bullish
         if combined_bullish_pct >= 70:
             sentiment = "BULLISH"
         elif combined_bullish_pct >= 55:
@@ -614,7 +625,7 @@ def update_sector_table(view_type: str, selected_month: str):
         columns = [
             {"name": "Sector", "id": "sector"},
             {"name": "Sentiment", "id": "sentiment"},
-            {"name": "Pct", "id": "combined_bullish_pct"},
+            {"name": "Combined %", "id": "combined_bullish_pct"},
             {"name": "Tickers", "id": "total_tickers"},
             {"name": "Bull", "id": "bullish_tickers"},
             {"name": "Bear", "id": "bearish_tickers"},
@@ -689,7 +700,10 @@ def update_ticker_table(active_cell, table_data, view_type, selected_month):
         columns = [
             {"name": "Ticker", "id": "symbol"},
             {"name": "Type", "id": "structure"},
-            {"name": "C:P", "id": "pairedness"}
+            {"name": "Score", "id": "final_score"},
+            {"name": "C:P", "id": "pairedness"},
+            {"name": "Unusual ($)", "id": "unusual_flow", "type": "numeric", "format": {"specifier": "$,.0f"}},
+            {"name": "Flow Dir", "id": "unusual_direction"}
         ]
 
         data = ticker_df.to_dict("records")

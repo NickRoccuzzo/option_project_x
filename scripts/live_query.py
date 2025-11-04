@@ -61,29 +61,41 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
             calls[['volume', 'openInterest']] = calls[['volume', 'openInterest']].fillna(0)
             puts[['volume', 'openInterest']] = puts[['volume', 'openInterest']].fillna(0)
 
-            # Get largest OI contracts
+            # Get top 3 OI contracts
             call_OI = calls[calls.openInterest > 0]
             put_OI = puts[puts.openInterest > 0]
 
+            # Calls - top 3
             if not call_OI.empty:
-                max_call_oi = call_OI.sort_values('openInterest', ascending=False).iloc[0]
-                call_strike_OI = float(max_call_oi.strike)
-                call_volume_OI = int(max_call_oi.volume)
-                call_OI_OI = int(max_call_oi.openInterest)
-            else:
-                call_strike_OI = 0.0
-                call_volume_OI = 0
-                call_OI_OI = 0
+                calls_sorted = call_OI.sort_values('openInterest', ascending=False)
+                call_strike_OI = float(calls_sorted.iloc[0].strike)
+                call_volume_OI = int(calls_sorted.iloc[0].volume)
+                call_OI_OI = int(calls_sorted.iloc[0].openInterest)
 
-            if not put_OI.empty:
-                max_put_oi = put_OI.sort_values('openInterest', ascending=False).iloc[0]
-                put_strike_OI = float(max_put_oi.strike)
-                put_volume_OI = int(max_put_oi.volume)
-                put_OI_OI = int(max_put_oi.openInterest)
+                call_strike_OI_2nd = float(calls_sorted.iloc[1].strike) if len(calls_sorted) > 1 else 0.0
+                call_OI_OI_2nd = int(calls_sorted.iloc[1].openInterest) if len(calls_sorted) > 1 else 0
+
+                call_strike_OI_3rd = float(calls_sorted.iloc[2].strike) if len(calls_sorted) > 2 else 0.0
+                call_OI_OI_3rd = int(calls_sorted.iloc[2].openInterest) if len(calls_sorted) > 2 else 0
             else:
-                put_strike_OI = 0.0
-                put_volume_OI = 0
-                put_OI_OI = 0
+                call_strike_OI = call_strike_OI_2nd = call_strike_OI_3rd = 0.0
+                call_volume_OI = call_OI_OI = call_OI_OI_2nd = call_OI_OI_3rd = 0
+
+            # Puts - top 3
+            if not put_OI.empty:
+                puts_sorted = put_OI.sort_values('openInterest', ascending=False)
+                put_strike_OI = float(puts_sorted.iloc[0].strike)
+                put_volume_OI = int(puts_sorted.iloc[0].volume)
+                put_OI_OI = int(puts_sorted.iloc[0].openInterest)
+
+                put_strike_OI_2nd = float(puts_sorted.iloc[1].strike) if len(puts_sorted) > 1 else 0.0
+                put_OI_OI_2nd = int(puts_sorted.iloc[1].openInterest) if len(puts_sorted) > 1 else 0
+
+                put_strike_OI_3rd = float(puts_sorted.iloc[2].strike) if len(puts_sorted) > 2 else 0.0
+                put_OI_OI_3rd = int(puts_sorted.iloc[2].openInterest) if len(puts_sorted) > 2 else 0
+            else:
+                put_strike_OI = put_strike_OI_2nd = put_strike_OI_3rd = 0.0
+                put_volume_OI = put_OI_OI = put_OI_OI_2nd = put_OI_OI_3rd = 0
 
             # Get OI sums
             call_OI_sum = int(calls.openInterest.sum())
@@ -94,9 +106,17 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
                 'call_strike_OI': call_strike_OI,
                 'call_volume_OI': call_volume_OI,
                 'call_OI_OI': call_OI_OI,
+                'call_strike_OI_2nd': call_strike_OI_2nd,
+                'call_OI_OI_2nd': call_OI_OI_2nd,
+                'call_strike_OI_3rd': call_strike_OI_3rd,
+                'call_OI_OI_3rd': call_OI_OI_3rd,
                 'put_strike_OI': put_strike_OI,
                 'put_volume_OI': put_volume_OI,
                 'put_OI_OI': put_OI_OI,
+                'put_strike_OI_2nd': put_strike_OI_2nd,
+                'put_OI_OI_2nd': put_OI_OI_2nd,
+                'put_strike_OI_3rd': put_strike_OI_3rd,
+                'put_OI_OI_3rd': put_OI_OI_3rd,
                 'call_OI_sum': call_OI_sum,
                 'put_OI_sum': put_OI_sum,
             })
@@ -298,6 +318,48 @@ def make_live_option_chain_figure(
             marker_color=ThemeColors.BAR_PUT_COLOR, hovertemplate='%{y}<extra></extra>'
         )
     ])
+
+    # Add 2nd and 3rd largest OI lines (semi-transparent, no markers)
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['call_strike_OI_2nd'],
+            mode='lines',
+            name='Call Strike (2nd)',
+            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.2, dash='dot'),
+            opacity=0.5,
+            hovertemplate='2nd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_2nd'].astype(str) + '<extra></extra>'
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['call_strike_OI_3rd'],
+            mode='lines',
+            name='Call Strike (3rd)',
+            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.0, dash='dash'),
+            opacity=0.3,
+            hovertemplate='3rd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_3rd'].astype(str) + '<extra></extra>'
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['put_strike_OI_2nd'],
+            mode='lines',
+            name='Put Strike (2nd)',
+            line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.2, dash='dot'),
+            opacity=0.5,
+            hovertemplate='2nd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_2nd'].astype(str) + '<extra></extra>'
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['put_strike_OI_3rd'],
+            mode='lines',
+            name='Put Strike (3rd)',
+            line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.0, dash='dash'),
+            opacity=0.3,
+            hovertemplate='3rd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_3rd'].astype(str) + '<extra></extra>'
+        )
+    )
 
     # Add last price line
     if last_price is not None:

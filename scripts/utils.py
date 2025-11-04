@@ -125,9 +125,17 @@ def get_option_data(symbol):
       call_strike_OI,
       call_volume_OI,
       call_OI_OI,
+      call_strike_OI_2nd,
+      call_OI_OI_2nd,
+      call_strike_OI_3rd,
+      call_OI_OI_3rd,
       put_strike_OI,
       put_volume_OI,
       put_OI_OI,
+      put_strike_OI_2nd,
+      put_OI_OI_2nd,
+      put_strike_OI_3rd,
+      put_OI_OI_3rd,
       call_OI_sum,
       put_OI_sum
     FROM option_chain
@@ -301,6 +309,48 @@ def make_option_chain_figure(
             marker_color=ThemeColors.BAR_PUT_COLOR, hovertemplate='%{y}<extra></extra>'
         )
     ])
+
+    # Add 2nd and 3rd largest OI lines (semi-transparent, no markers)
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['call_strike_OI_2nd'],
+            mode='lines',
+            name='Call Strike (2nd)',
+            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.2, dash='dot'),
+            opacity=0.5,
+            hovertemplate='2nd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_2nd'].astype(str) + '<extra></extra>'
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['call_strike_OI_3rd'],
+            mode='lines',
+            name='Call Strike (3rd)',
+            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.0, dash='dash'),
+            opacity=0.3,
+            hovertemplate='3rd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_3rd'].astype(str) + '<extra></extra>'
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['put_strike_OI_2nd'],
+            mode='lines',
+            name='Put Strike (2nd)',
+            line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.2, dash='dot'),
+            opacity=0.5,
+            hovertemplate='2nd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_2nd'].astype(str) + '<extra></extra>'
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=idx, y=df['put_strike_OI_3rd'],
+            mode='lines',
+            name='Put Strike (3rd)',
+            line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.0, dash='dash'),
+            opacity=0.3,
+            hovertemplate='3rd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_3rd'].astype(str) + '<extra></extra>'
+        )
+    )
 
     # HIGHLIGHT EXPIRATION DATE – subtle colored band only (no icons/symbols)
     if highlight_idx is not None:
