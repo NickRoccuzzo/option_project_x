@@ -651,89 +651,150 @@ layout = html.Div([
 
 @dash.callback(
     Output('sector-view-report', 'children'),
-    Input('sector-hierarchy', 'children')
+    Input('sector-search', 'value'),  # Changed to only update on page load
+    prevent_initial_call=False
 )
 def update_sector_view_report(_):
-    """Generate dynamic summary report based on unusual volume flows."""
+    """Generate static summary report grouped by expiration month with expand/collapse behavior."""
     df_uv = load_unusual_volume_data()
     if df_uv.empty:
         return html.P("No unusual volume data available.", style={'margin': '0', 'fontSize': '10px'})
 
-    # Get top 20 flows sorted by total_spent
+    # Get top 50 flows
     df_report = (
         df_uv.groupby(['ticker', 'side', 'strike', 'month'])
         .agg({'total_spent': 'sum'})
         .reset_index()
         .sort_values('total_spent', ascending=False)
-        .head(20)
+        .head(50)
     )
 
     if df_report.empty:
         return html.P("No unusual volume found.", style={'margin': '0', 'fontSize': '10px', 'fontStyle': 'italic'})
 
-    # Calculate totals
     total_tickers = df_report['ticker'].nunique()
     total_spend = df_report['total_spent'].sum()
+    grouped = df_report.groupby('month')
 
-    # Build flow rows
-    flow_rows = []
-    for _, row in df_report.iterrows():
-        ticker = row['ticker']
-        spent = row['total_spent']
-        side = row['side'].upper()
-        strike = row['strike']
-        month = format_month_display(row['month'])
+    # Build expiration boxes (same as before)
+    month_boxes = []
+    for month, group_df in grouped:
+        formatted_month = format_month_display(month)
+        flow_rows = []
 
-        # Get current price
-        last_price, _, _, _ = get_last_price_and_change(ticker)
+        for _, row in group_df.iterrows():
+            ticker = row['ticker']
+            spent = row['total_spent']
+            side = row['side'].upper()
+            strike = row['strike']
+            strike_text = f"${strike:.0f} {side}"
+            last_price, _, _, _ = get_last_price_and_change(ticker)
 
-        # Determine position relative to price
-        position = ""
-        if last_price is not None:
-            if strike > last_price:
-                position = "above"
-                position_color = "#32a852"  # green
-            elif strike < last_price:
-                position = "below"
-                position_color = "#de3557"  # red
+            # Calculate relative distance
+            pct_text = ""
+            if last_price is not None and last_price > 0:
+                diff_pct = ((strike - last_price) / last_price) * 100
+                pct_text = f" ({diff_pct:+.0f}%)"
+                if strike > last_price:
+                    position, position_color = "above", "#32a852"
+                elif strike < last_price:
+                    position, position_color = "below", "#de3557"
+                else:
+                    position, position_color = "at", "#888"
             else:
-                position = "at"
-                position_color = "#888"
-        else:
-            position = "price N/A"
-            position_color = "#888"
+                position, position_color, pct_text = "price N/A", "#888", ""
 
-        # Format the row
-        flow_rows.append(
+            # 💜 PUT above current  |  💛 CALL above current
+            highlight_style = {}
+            if side == "PUT" and position == "above":
+                highlight_style = {'backgroundColor': '#6b21a8', 'borderRadius': '3px', 'padding': '1px 4px'}
+            elif side == "CALL" and position == "above":
+                highlight_style = {'backgroundColor': '#eab308', 'borderRadius': '3px', 'padding': '1px 4px'}
+
+            flow_rows.append(
+                html.Div([
+                    html.Span(f"• {ticker}", style={'fontWeight': 'bold', 'color': '#e2e8f0', 'marginRight': '6px'}),
+                    html.Span(f"(${spent:,.0f})", style={'color': '#94a3b8', 'marginRight': '6px'}),
+                    html.Span(strike_text, style={
+                        'color': '#32a852' if side == 'CALL' else '#de3557',
+                        'fontWeight': '600',
+                        'marginRight': '6px',
+                        **highlight_style
+                    }),
+                    html.Span(f"- {position} current{pct_text}", style={'color': position_color, 'fontSize': '9px'})
+                ], style={'marginBottom': '3px', 'fontSize': '10px'})
+            )
+
+        # Split into 5 columns, 10 per column
+        num_cols, per_col = 5, 10
+        columns = []
+        for i in range(num_cols):
+            start, end = i * per_col, (i + 1) * per_col
+            column_rows = flow_rows[start:end]
+            if not column_rows:
+                break
+            columns.append(html.Div(column_rows, style={"flex": "1", "padding": "0 4px", "minWidth": "160px"}))
+
+        # Month grid box
+        month_boxes.append(
             html.Div([
-                html.Span(f"• {ticker}", style={'fontWeight': 'bold', 'color': '#e2e8f0', 'marginRight': '6px'}),
-                html.Span(f"(${spent:,.0f})", style={'color': '#94a3b8', 'marginRight': '6px'}),
-                html.Span(side, style={
-                    'color': '#32a852' if side == 'CALL' else '#de3557',
-                    'fontWeight': '600',
-                    'marginRight': '6px'
+                html.H5(formatted_month, style={
+                    "color": "#38bdf8",
+                    "marginBottom": "6px",
+                    "fontSize": "12px",
+                    "fontWeight": "600",
+                    "borderBottom": "1px solid #334155",
+                    "paddingBottom": "2px"
                 }),
-                html.Span(month, style={'color': '#cbd5e1', 'marginRight': '6px'}),
-                html.Span(f"- {position} current", style={'color': position_color, 'fontSize': '9px'})
-            ], style={'marginBottom': '3px', 'fontSize': '10px'})
+                html.Div(columns, style={
+                    "display": "flex",
+                    "flexWrap": "wrap",
+                    "gap": "6px",
+                    "justifyContent": "space-between"
+                })
+            ], style={
+                "backgroundColor": "#0f172a",
+                "padding": "8px",
+                "borderRadius": "6px",
+                "boxShadow": "0 0 4px rgba(0,0,0,0.25)",
+                "minWidth": "240px",
+                "maxWidth": "300px",
+                "minHeight": "180px",
+                "overflowY": "auto"
+            })
         )
 
+    # --- Minimized by default, expandable report ---
     return html.Div([
         html.Div([
-            html.H4("📊 Largest Flows", style={
-                "fontSize": "14px",
-                "fontWeight": "600",
-                "color": "#e2e8f0",
-                "marginBottom": "6px"
-            }),
+            html.Div([
+                html.Span("▶", id="flow-arrow", style={
+                    "display": "inline-block",
+                    "marginRight": "6px",
+                    "transition": "transform 0.25s"
+                }),
+                html.H4("📊 Largest Flows (Click to Expand)", id="flow-header", style={
+                    "fontSize": "14px",
+                    "fontWeight": "600",
+                    "color": "#e2e8f0",
+                    "margin": "0",
+                    "cursor": "pointer",
+                    "display": "inline-block"
+                }),
+            ], style={"marginBottom": "8px"}),
+
             html.Div([
                 html.Span(f"Unique Tickers: {total_tickers}", style={"marginRight": "15px", "fontSize": "10px"}),
                 html.Span(f"Total Volume: ${total_spend:,.0f}", style={"fontSize": "10px"}),
-            ], style={
-                "color": "#cbd5e1",
-                "marginBottom": "8px"
-            }),
-            html.Div(flow_rows, style={'maxHeight': '200px', 'overflowY': 'auto'}),
+            ], style={"color": "#cbd5e1", "marginBottom": "8px"}),
+
+            html.Div(month_boxes, id="flow-content", style={
+                "display": "none",  # start hidden
+                "gridTemplateColumns": "repeat(5, 1fr)",
+                "gap": "10px",
+                "maxHeight": "700px",
+                "overflowY": "auto"
+            })
         ], style={
             "backgroundColor": "#1e293b",
             "padding": "10px 14px",
@@ -741,6 +802,11 @@ def update_sector_view_report(_):
             "boxShadow": "0 1px 2px rgba(0,0,0,0.35)"
         })
     ])
+
+
+
+
+
 
 
 @dash.callback(
@@ -762,20 +828,28 @@ def update_hierarchy(search_term: str):
     unusual_tickers = get_unusual_tickers()
 
     # TICKER-ONLY SEARCH FILTER
+    filtered_df = df.copy()
     if search_term:
         search_term = search_term.strip().upper()
         # Only filter by ticker symbol (starts with)
-        df = df[df['symbol'].str.upper().str.startswith(search_term, na=False)]
+        filtered_df = filtered_df[filtered_df['symbol'].str.upper().str.startswith(search_term, na=False)]
 
-    if df.empty:
+    if filtered_df.empty:
         return html.Div(f"No tickers found starting with '{search_term}'", style={
             'textAlign': 'center',
             'padding': '40px',
             'color': '#888'
         })
 
-    # Calculate sentiment scores
-    hierarchy = calculate_sentiment_scores(df, unusual_tickers)
+    # Calculate sentiment scores ONLY for filtered tickers
+    hierarchy = calculate_sentiment_scores(filtered_df, unusual_tickers)
+
+    if not hierarchy:
+        return html.Div(f"No sectors/industries found for tickers starting with '{search_term}'", style={
+            'textAlign': 'center',
+            'padding': '40px',
+            'color': '#888'
+        })
 
     # Sort sectors by avg_rank
     sectors_sorted = sorted(
@@ -827,95 +901,117 @@ def update_preview_graph(n_clicks_list):
         return placeholder_fig(f"Unable to load {symbol}")
 
 
-# Clientside callback for collapsible sections
+# Simplified clientside callback - no cloning to avoid React conflicts
 dash.clientside_callback(
     """
     function(children) {
         if (!children) return window.dash_clientside.no_update;
-        
+
         setTimeout(() => {
-            // Sector headers
-            const headers = document.querySelectorAll('.sector-header');
-            headers.forEach(header => {
-                const newHeader = header.cloneNode(true);
-                header.parentNode.replaceChild(newHeader, header);
-                
-                newHeader.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    const headerData = JSON.parse(this.id);
-                    const sectorId = headerData.id;
-                    
-                    const allDivs = document.querySelectorAll('div');
-                    let contentDiv = null;
-                    allDivs.forEach(div => {
+            // ---------------------------------------------------
+// 📊 Largest Flows Expand/Collapse Toggle (robust binding)
+// ---------------------------------------------------
+function bindFlowToggle(attempts = 0) {
+    const header = document.getElementById('flow-header');
+    const arrow = document.getElementById('flow-arrow');
+    const content = document.getElementById('flow-content');
+
+    if (header && arrow && content && !header.hasAttribute('data-bound')) {
+        header.setAttribute('data-bound', 'true');
+        header.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const isHidden = content.style.display === 'none' || content.style.display === '';
+            content.style.display = isHidden ? 'grid' : 'none';
+            arrow.style.transform = isHidden ? 'rotate(90deg)' : 'rotate(0deg)';
+            arrow.textContent = isHidden ? '▼' : '▶';
+        });
+    } else if (attempts < 20) {
+        // retry every 150ms until flow header exists (max ~3s)
+        setTimeout(() => bindFlowToggle(attempts + 1), 150);
+    }
+}
+bindFlowToggle();
+
+            // ---------------------------------------------------
+            // Sector headers - direct event binding without cloning
+            // ---------------------------------------------------
+            document.querySelectorAll('.sector-header').forEach(header => {
+                if (!header.hasAttribute('data-bound')) {
+                    header.setAttribute('data-bound', 'true');
+                    header.addEventListener('click', function(e) {
+                        e.stopPropagation();
                         try {
-                            const divId = JSON.parse(div.id);
-                            if (divId.type === 'sector-content' && divId.id === sectorId) {
-                                contentDiv = div;
-                            }
+                            const headerData = JSON.parse(this.id);
+                            const sectorId = headerData.id;
+
+                            document.querySelectorAll('div').forEach(div => {
+                                try {
+                                    const divId = JSON.parse(div.id);
+                                    if (divId.type === 'sector-content' && divId.id === sectorId) {
+                                        const arrow = this.querySelector('span');
+                                        if (div.style.display === 'none' || div.style.display === '') {
+                                            div.style.display = 'block';
+                                            if (arrow) arrow.style.transform = 'rotate(90deg)';
+                                        } else {
+                                            div.style.display = 'none';
+                                            if (arrow) arrow.style.transform = 'rotate(0deg)';
+                                        }
+                                    }
+                                } catch(e) {}
+                            });
                         } catch(e) {}
                     });
-                    
-                    if (contentDiv) {
-                        const arrow = this.querySelector('span');
-                        if (contentDiv.style.display === 'none' || contentDiv.style.display === '') {
-                            contentDiv.style.display = 'block';
-                            arrow.style.transform = 'rotate(90deg)';
-                        } else {
-                            contentDiv.style.display = 'none';
-                            arrow.style.transform = 'rotate(0deg)';
-                        }
-                    }
-                });
+                }
             });
-            
+
+            // ---------------------------------------------------
             // Industry headers
-            const indHeaders = document.querySelectorAll('.industry-header');
-            indHeaders.forEach(header => {
-                const newHeader = header.cloneNode(true);
-                header.parentNode.replaceChild(newHeader, header);
-                
-                newHeader.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    const headerData = JSON.parse(this.id);
-                    const industryId = headerData.id;
-                    
-                    const allDivs = document.querySelectorAll('div');
-                    let contentDiv = null;
-                    allDivs.forEach(div => {
+            // ---------------------------------------------------
+            document.querySelectorAll('.industry-header').forEach(header => {
+                if (!header.hasAttribute('data-bound')) {
+                    header.setAttribute('data-bound', 'true');
+                    header.addEventListener('click', function(e) {
+                        e.stopPropagation();
                         try {
-                            const divId = JSON.parse(div.id);
-                            if (divId.type === 'industry-content' && divId.id === industryId) {
-                                contentDiv = div;
-                            }
+                            const headerData = JSON.parse(this.id);
+                            const industryId = headerData.id;
+
+                            document.querySelectorAll('div').forEach(div => {
+                                try {
+                                    const divId = JSON.parse(div.id);
+                                    if (divId.type === 'industry-content' && divId.id === industryId) {
+                                        const arrow = this.querySelector('span');
+                                        if (div.style.display === 'none' || div.style.display === '') {
+                                            div.style.display = 'block';
+                                            if (arrow) arrow.style.transform = 'rotate(90deg)';
+                                        } else {
+                                            div.style.display = 'none';
+                                            if (arrow) arrow.style.transform = 'rotate(0deg)';
+                                        }
+                                    }
+                                } catch(e) {}
+                            });
                         } catch(e) {}
                     });
-                    
-                    if (contentDiv) {
-                        const arrow = this.querySelector('span');
-                        if (contentDiv.style.display === 'none' || contentDiv.style.display === '') {
-                            contentDiv.style.display = 'block';
-                            arrow.style.transform = 'rotate(90deg)';
-                        } else {
-                            contentDiv.style.display = 'none';
-                            arrow.style.transform = 'rotate(0deg)';
-                        }
-                    }
-                });
+                }
             });
-            
+
+            // ---------------------------------------------------
             // Ticker row hover effects
-            const tickerRows = document.querySelectorAll('.ticker-row');
-            tickerRows.forEach(row => {
-                row.addEventListener('mouseenter', function() {
-                    this.style.backgroundColor = '#3a3a3a';
-                });
-                row.addEventListener('mouseleave', function() {
-                    this.style.backgroundColor = 'transparent';
-                });
+            // ---------------------------------------------------
+            document.querySelectorAll('.ticker-row').forEach(row => {
+                if (!row.hasAttribute('data-hover-bound')) {
+                    row.setAttribute('data-hover-bound', 'true');
+                    row.addEventListener('mouseenter', function() {
+                        this.style.backgroundColor = '#3a3a3a';
+                    });
+                    row.addEventListener('mouseleave', function() {
+                        this.style.backgroundColor = 'transparent';
+                    });
+                }
             });
-        }, 100);
-        
+        }, 50);
+
         return window.dash_clientside.no_update;
     }
     """,
