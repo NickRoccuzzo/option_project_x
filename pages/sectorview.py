@@ -908,105 +908,109 @@ dash.clientside_callback(
         if (!children) return window.dash_clientside.no_update;
 
         setTimeout(() => {
-            // ---------------------------------------------------
-// 📊 Largest Flows Expand/Collapse Toggle (robust binding)
-// ---------------------------------------------------
-function bindFlowToggle(attempts = 0) {
-    const header = document.getElementById('flow-header');
-    const arrow = document.getElementById('flow-arrow');
-    const content = document.getElementById('flow-content');
+            function bindFlowToggle(attempts = 0) {
+                const header  = document.getElementById('flow-header');
+                const arrow   = document.getElementById('flow-arrow');
+                const content = document.getElementById('flow-content');
 
-    if (header && arrow && content && !header.hasAttribute('data-bound')) {
-        header.setAttribute('data-bound', 'true');
-        header.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const isHidden = content.style.display === 'none' || content.style.display === '';
-            content.style.display = isHidden ? 'grid' : 'none';
-            arrow.style.transform = isHidden ? 'rotate(90deg)' : 'rotate(0deg)';
-            arrow.textContent = isHidden ? '▼' : '▶';
-        });
-    } else if (attempts < 20) {
-        // retry every 150ms until flow header exists (max ~3s)
-        setTimeout(() => bindFlowToggle(attempts + 1), 150);
+                if (header && arrow && content && !header.hasAttribute('data-bound')) {
+                    header.setAttribute('data-bound', 'true');
+
+                    const handler = function(e) {
+                        e.stopPropagation();
+                        const hidden =
+                            content.style.display === 'none' || content.style.display === '';
+                        content.style.display = hidden ? 'grid' : 'none';
+                        arrow.textContent = hidden ? '▼' : '▶';
+                    };
+
+                    header.addEventListener('click', handler);
+                    arrow.addEventListener('click', handler);
+                } else if (attempts < 100) {
+                    setTimeout(() => bindFlowToggle(attempts + 1), 100);
+                }
+            }
+            bindFlowToggle();
+        }, 50);
+
+        return window.dash_clientside.no_update;
     }
-}
-bindFlowToggle();
+    """,
+    Output("sector-view-report", "data-flow-bound"),
+    Input("sector-view-report", "children")
+)
 
-            // ---------------------------------------------------
-            // Sector headers - direct event binding without cloning
-            // ---------------------------------------------------
+dash.clientside_callback(
+    """
+    function(children) {
+        if (!children) return window.dash_clientside.no_update;
+
+        setTimeout(() => {
+            // ---- Sector headers ----
             document.querySelectorAll('.sector-header').forEach(header => {
                 if (!header.hasAttribute('data-bound')) {
                     header.setAttribute('data-bound', 'true');
                     header.addEventListener('click', function(e) {
                         e.stopPropagation();
-                        try {
-                            const headerData = JSON.parse(this.id);
-                            const sectorId = headerData.id;
+                        const headerData = JSON.parse(this.id);
+                        const sectorId = headerData.id;
 
-                            document.querySelectorAll('div').forEach(div => {
-                                try {
-                                    const divId = JSON.parse(div.id);
-                                    if (divId.type === 'sector-content' && divId.id === sectorId) {
-                                        const arrow = this.querySelector('span');
-                                        if (div.style.display === 'none' || div.style.display === '') {
-                                            div.style.display = 'block';
-                                            if (arrow) arrow.style.transform = 'rotate(90deg)';
-                                        } else {
-                                            div.style.display = 'none';
-                                            if (arrow) arrow.style.transform = 'rotate(0deg)';
-                                        }
-                                    }
-                                } catch(e) {}
-                            });
-                        } catch(e) {}
+                        document.querySelectorAll('div').forEach(div => {
+                            try {
+                                const divId = JSON.parse(div.id);
+                                if (divId.type === 'sector-content' && divId.id === sectorId) {
+                                    const arrow = this.querySelector('span');
+                                    const hidden =
+                                        div.style.display === 'none' || div.style.display === '';
+                                    div.style.display = hidden ? 'block' : 'none';
+                                    if (arrow)
+                                        arrow.style.transform = hidden
+                                            ? 'rotate(90deg)'
+                                            : 'rotate(0deg)';
+                                }
+                            } catch (err) {}
+                        });
                     });
                 }
             });
 
-            // ---------------------------------------------------
-            // Industry headers
-            // ---------------------------------------------------
+            // ---- Industry headers ----
             document.querySelectorAll('.industry-header').forEach(header => {
                 if (!header.hasAttribute('data-bound')) {
                     header.setAttribute('data-bound', 'true');
                     header.addEventListener('click', function(e) {
                         e.stopPropagation();
-                        try {
-                            const headerData = JSON.parse(this.id);
-                            const industryId = headerData.id;
+                        const headerData = JSON.parse(this.id);
+                        const industryId = headerData.id;
 
-                            document.querySelectorAll('div').forEach(div => {
-                                try {
-                                    const divId = JSON.parse(div.id);
-                                    if (divId.type === 'industry-content' && divId.id === industryId) {
-                                        const arrow = this.querySelector('span');
-                                        if (div.style.display === 'none' || div.style.display === '') {
-                                            div.style.display = 'block';
-                                            if (arrow) arrow.style.transform = 'rotate(90deg)';
-                                        } else {
-                                            div.style.display = 'none';
-                                            if (arrow) arrow.style.transform = 'rotate(0deg)';
-                                        }
-                                    }
-                                } catch(e) {}
-                            });
-                        } catch(e) {}
+                        document.querySelectorAll('div').forEach(div => {
+                            try {
+                                const divId = JSON.parse(div.id);
+                                if (divId.type === 'industry-content' && divId.id === industryId) {
+                                    const arrow = this.querySelector('span');
+                                    const hidden =
+                                        div.style.display === 'none' || div.style.display === '';
+                                    div.style.display = hidden ? 'block' : 'none';
+                                    if (arrow)
+                                        arrow.style.transform = hidden
+                                            ? 'rotate(90deg)'
+                                            : 'rotate(0deg)';
+                                }
+                            } catch (err) {}
+                        });
                     });
                 }
             });
 
-            // ---------------------------------------------------
-            // Ticker row hover effects
-            // ---------------------------------------------------
+            // ---- Hover effects ----
             document.querySelectorAll('.ticker-row').forEach(row => {
                 if (!row.hasAttribute('data-hover-bound')) {
                     row.setAttribute('data-hover-bound', 'true');
-                    row.addEventListener('mouseenter', function() {
-                        this.style.backgroundColor = '#3a3a3a';
+                    row.addEventListener('mouseenter', () => {
+                        row.style.backgroundColor = '#3a3a3a';
                     });
-                    row.addEventListener('mouseleave', function() {
-                        this.style.backgroundColor = 'transparent';
+                    row.addEventListener('mouseleave', () => {
+                        row.style.backgroundColor = 'transparent';
                     });
                 }
             });
@@ -1015,6 +1019,6 @@ bindFlowToggle();
         return window.dash_clientside.no_update;
     }
     """,
-    Output('sector-hierarchy', 'data-dummy'),
-    Input('sector-hierarchy', 'children')
+    Output("sector-hierarchy", "data-dummy"),
+    Input("sector-hierarchy", "children")
 )
