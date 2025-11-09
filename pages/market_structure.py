@@ -193,7 +193,7 @@ def filter_data(df: pd.DataFrame, search_term: str = "", selected_month: str = "
 layout = html.Div([
     # Info banner
     html.P(
-        "C:P Ranks closer to '1' are more ideal and dependable plays. Not all tickers pass the threshold",
+        "Follow the Top 25 Plays",
         style={
             "fontSize": "11px",
             "fontStyle": "italic",
