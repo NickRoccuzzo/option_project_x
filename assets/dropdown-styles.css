@@ -1,0 +1,101 @@
+/* Custom styling for Dash dropdowns - especially the month filter */
+
+/* Style the dropdown container */
+.compact-dropdown .Select-control {
+    background-color: #495057 !important;
+    border: 1px solid #6c757d !important;
+    border-radius: 4px !important;
+    min-height: 28px !important;
+    height: 28px !important;
+}
+
+/* Style the dropdown placeholder and selected value */
+.compact-dropdown .Select-placeholder,
+.compact-dropdown .Select-value-label {
+    color: #ffffff !important;
+    font-size: 11px !important;
+    line-height: 26px !important;
+}
+
+/* Style the dropdown arrow/indicator */
+.compact-dropdown .Select-arrow-zone {
+    padding-right: 4px !important;
+}
+
+.compact-dropdown .Select-arrow {
+    border-color: #adb5bd transparent transparent !important;
+}
+
+/* ===== DROPDOWN MENU STYLING ===== */
+/* This is the key part - styles the menu that appears when you click */
+
+.compact-dropdown .Select-menu-outer {
+    background-color: #343a40 !important;
+    border: 1px solid #6c757d !important;
+    border-radius: 4px !important;
+    margin-top: 2px !important;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3) !important;
+    z-index: 9999 !important;
+}
+
+.compact-dropdown .Select-menu {
+    background-color: #343a40 !important;
+    max-height: 300px !important;
+}
+
+/* Style each option in the dropdown menu */
+.compact-dropdown .Select-option {
+    background-color: #343a40 !important;
+    color: #ffffff !important;
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    cursor: pointer !important;
+}
+
+/* Hover state for options */
+.compact-dropdown .Select-option.is-focused {
+    background-color: #495057 !important;
+    color: #ffffff !important;
+}
+
+/* Selected option styling */
+.compact-dropdown .Select-option.is-selected {
+    background-color: #6c757d !important;
+    color: #ffffff !important;
+    font-weight: bold !important;
+}
+
+/* Input field when searching/typing */
+.compact-dropdown .Select-input > input {
+    color: #ffffff !important;
+}
+
+/* Clear button (X) styling */
+.compact-dropdown .Select-clear-zone {
+    color: #adb5bd !important;
+}
+
+.compact-dropdown .Select-clear-zone:hover {
+    color: #ffffff !important;
+}
+
+/* Ensure the dropdown stays on top of other elements */
+.compact-dropdown .Select.is-open {
+    z-index: 9999 !important;
+}
+
+/* Optional: Add a subtle animation when menu opens */
+.compact-dropdown .Select-menu-outer {
+    animation: fadeIn 0.15s ease-in;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
