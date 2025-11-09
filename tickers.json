@@ -24,6 +24,14 @@
       {
         "symbol": "SMG",
         "full_name": "Scotts Miracle-Gro Company"
+      },
+      {
+        "symbol": "BIOX",
+        "full_name": "Bioceres Crop Solutions Corp"
+      },
+      {
+        "symbol": "ICL",
+        "full_name": "ICL Group Ltd"
       }
     ],
     "Aluminum": [
@@ -60,6 +68,22 @@
       {
         "symbol": "TTAM",
         "full_name": "Titan America SA"
+      },
+      {
+        "symbol": "CAPT",
+        "full_name": "Captivision Inc"
+      },
+      {
+        "symbol": "KNF",
+        "full_name": "Knife River Corp"
+      },
+      {
+        "symbol": "LOMA",
+        "full_name": "Loma Negra Compania"
+      },
+      {
+        "symbol": "VMC",
+        "full_name": "Vulcan Materials Co"
       }
     ],
     "Chemicals": [
@@ -94,6 +118,10 @@
       {
         "symbol": "GPRE",
         "full_name": "Green Plains Inc"
+      },
+      {
+        "symbol": "RYAM",
+        "full_name": "Rayonier Advanced Materials Inc"
       }
     ],
     "Coking_Coal": [
@@ -104,6 +132,14 @@
       {
         "symbol": "AREC",
         "full_name": "American Resources Corporation"
+      },
+      {
+        "symbol": "HCC",
+        "full_name": "Warrior Met Coal Inc"
+      },
+      {
+        "symbol": "SXC",
+        "full_name": "SunCoke Energy Inc"
       }
     ],
     "Copper": [
@@ -126,6 +162,10 @@
       {
         "symbol": "SCCO",
         "full_name": "Southern Copper Corporation"
+      },
+      {
+        "symbol": "ERO",
+        "full_name": "Ero Copper Corp"
       }
     ],
     "Gold": [
@@ -6600,6 +6640,18 @@
       {
         "symbol": "CIG",
         "full_name": "Cia Energetica DE Minas Gerais - Cemig ADR"
+      },
+      {
+        "symbol": "ALE",
+        "full_name": "Allete, Inc"
+      },
+      {
+        "symbol": "BIP",
+        "full_name": "Brookfield Infrastructure Partners L.P"
+      },
+      {
+        "symbol": "AVA",
+        "full_name": "Avista"
       }
     ],
     "Utilities_Independent_Power_Producers": [
@@ -6618,6 +6670,10 @@
       {
         "symbol": "VST",
         "full_name": "Vistra Corp."
+      },
+      {
+        "symbol": "DGXX",
+        "full_name": "Digi Power X Inc"
       }
     ],
     "Utilities_Regulated_Electric": [
@@ -7108,12 +7164,100 @@
     ],
     "GraniteShares": [
       {
-        "symbol": "CONI",
-        "full_name": "GraniteShares 2x Short COIN Daily ETF"
+        "symbol": "AAPB",
+        "full_name": "GraniteShares 2x Long AAPL Daily ETF"
       },
       {
         "symbol": "AMDL",
         "full_name": "GraniteShares 2x Long AMD Daily ETF"
+      },
+      {
+        "symbol": "AMZZ",
+        "full_name": "GraniteShares 2x Long AMZN Daily ETF"
+      },
+      {
+        "symbol": "AVGU",
+        "full_name": "GraniteShares 2x Long AVGO Daily ETF"
+      },
+      {
+        "symbol": "BABX",
+        "full_name": "GraniteShares 2x Long BABA Daily ETF"
+      },
+      {
+        "symbol": "BULX",
+        "full_name": "GraniteShares 2x Long BULL Daily ETF"
+      },
+      {
+        "symbol": "CONI",
+        "full_name": "GraniteShares 2x Short COIN Daily ETF"
+      },
+      {
+        "symbol": "CONL",
+        "full_name": "GraniteShares 2x Long COIN Daily ETF"
+      },
+      {
+        "symbol": "CRWL",
+        "full_name": "GraniteShares 2x Long CRWD Daily ETF"
+      },
+      {
+        "symbol": "DLLL",
+        "full_name": "GraniteShares 2x Long DELL Daily ETF"
+      },
+      {
+        "symbol": "ETRL",
+        "full_name": "GraniteShares 2x Long ETOR Daily ETF"
+      },
+      {
+        "symbol": "FBL",
+        "full_name": "GraniteShares 2x Long META Daily ETF"
+      },
+      {
+        "symbol": "INTW",
+        "full_name": "GraniteShares 2x Long INTC Daily ETF"
+      },
+      {
+        "symbol": "IONL",
+        "full_name": "GraniteShares 2x Long IONQ Daily ETF"
+      },
+      {
+        "symbol": "ISUL",
+        "full_name": "GraniteShares 2x Long ISRG Daily ETF"
+      },
+      {
+        "symbol": "LCDL",
+        "full_name": "GraniteShares 2x Long LCID Daily ETF"
+      },
+      {
+        "symbol": "MRAL",
+        "full_name": "GraniteShares 2x Long MARA Daily ETF"
+      },
+      {
+        "symbol": "MSDD",
+        "full_name": "GraniteShares 2x Short MSTR Daily ETF"
+      },
+      {
+        "symbol": "MSFL",
+        "full_name": "GraniteShares 2x Long MSFT Daily ETF"
+      },
+      {
+        "symbol": "MSTP",
+        "full_name": "GraniteShares 2x Long MSTR Daily ETF"
+      },
+      {
+        "symbol": "MULL",
+        "full_name": "GraniteShares 2x Long MU Daily ETF"
+      },
+      {
+        "symbol": "MVLL",
+        "full_name": "GraniteShares 2x Long MRVL Daily ETF"
+      },
+      {
+        "symbol": "NBIL",
+        "full_name": "GraniteShares 2x Long NBIS Daily ETF"
+      },
+      {
+        "symbol": "NOWL",
+        "full_name": "GraniteShares 2x Long NOW Daily ETF"
       },
       {
         "symbol": "NVD",
@@ -7121,7 +7265,55 @@
       },
       {
         "symbol": "NVDL",
-        "full_name": "GraniteShares ETF Trust GraniteShares 2x Long NVDA Daily ETF"
+        "full_name": "GraniteShares 2x Long NVDA Daily ETF"
+      },
+      {
+        "symbol": "PDDL",
+        "full_name": "GraniteShares 2x Long PDD Daily ETF"
+      },
+      {
+        "symbol": "PTIR",
+        "full_name": "GraniteShares 2x Long PLTR Daily ETF"
+      },
+      {
+        "symbol": "QCML",
+        "full_name": "GraniteShares 2x Long QCOM Daily ETF"
+      },
+      {
+        "symbol": "RDTL",
+        "full_name": "GraniteShares 2x Long RDDT Daily ETF"
+      },
+      {
+        "symbol": "RVNL",
+        "full_name": "GraniteShares 2x Long RIVN Daily ETF"
+      },
+      {
+        "symbol": "SMCL",
+        "full_name": "GraniteShares 2x Long SMCI Daily ETF"
+      },
+      {
+        "symbol": "TSDD",
+        "full_name": "GraniteShares 2x Short TSLA Daily ETF"
+      },
+      {
+        "symbol": "TSL",
+        "full_name": "GraniteShares 1.25x Long TSLA Daily"
+      },
+      {
+        "symbol": "TSLR",
+        "full_name": "GraniteShares 2x Long TSLA Daily ETF"
+      },
+      {
+        "symbol": "TSMU",
+        "full_name": "GraniteShares 2x Long TSM Daily ETF"
+      },
+      {
+        "symbol": "UBRL",
+        "full_name": "GraniteShares 2x Long UBER Daily ETF"
+      },
+      {
+        "symbol": "VRTL",
+        "full_name": "GraniteShares 2x Long VRT Daily ETF"
       }
     ],
     "KraneShares": [
@@ -7148,22 +7340,22 @@
         "full_name": "YieldMax NVDA Option Income Strategy ETF"
       }
     ],
-    "T\u00e2\u20ac\u2018Rex": [
+    "T_Rex": [
       {
         "symbol": "MSTU",
-        "full_name": "T\u00e2\u20ac\u2018Rex 2X Long MSTR Daily Target ETF"
+        "full_name": "T_Rex 2X Long MSTR Daily Target ETF"
       },
       {
         "symbol": "MSTZ",
-        "full_name": "T-Rex 2X Inverse MSTR Daily Target ETF"
+        "full_name": "T_Rex 2X Inverse MSTR Daily Target ETF"
       },
       {
         "symbol": "TSLT",
-        "full_name": "T-REX 2X Long Tesla Daily Target ETF"
+        "full_name": "T_Rex 2X Long Tesla Daily Target ETF"
       },
       {
         "symbol": "TSLZ",
-        "full_name": "T\u00e2\u20ac\u2018Rex 2X Inverse Tesla Daily Target ETF"
+        "full_name": "T-Rex 2X Inverse Tesla Daily Target ETF"
       }
     ],
     "Grayscale": [
