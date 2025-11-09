@@ -185,7 +185,7 @@ def create_ticker_row(ticker_data: dict, is_last: bool = False) -> html.Div:
             html.Span(ticker_data['symbol'], style={
                 'fontWeight': 'bold',
                 'marginRight': '10px',
-                'fontSize': '13px'
+                'fontSize': '11px'
             }),
             html.Span(get_full_name(ticker_data['symbol']), style={
                 'color': '#aaa',
@@ -197,7 +197,7 @@ def create_ticker_row(ticker_data: dict, is_last: bool = False) -> html.Div:
                 'color': 'white',
                 'padding': '2px 8px',
                 'borderRadius': '3px',
-                'fontSize': '10px',
+                'fontSize': '9px',
                 'fontWeight': 'bold',
                 'marginRight': '10px'
             }),
@@ -206,7 +206,7 @@ def create_ticker_row(ticker_data: dict, is_last: bool = False) -> html.Div:
                 'fontSize': '11px'
             })
         ], style={
-            'padding': '8px 15px',
+            'padding': '6px 12px',
             'borderBottom': '1px solid #444' if not is_last else 'none',
             'cursor': 'pointer',
             'transition': 'background-color 0.2s'
@@ -231,13 +231,13 @@ def create_industry_section(industry_name: str, industry_data: dict, sector_name
         html.Div([
             html.Span("▶", id={'type': 'industry-arrow', 'id': industry_id}, style={
                 'marginRight': '8px',
-                'fontSize': '12px',
+                'fontSize': '8px',
                 'display': 'inline-block',
-                'transition': 'transform 0.2s'
+                'transition': 'transform 0.29s'
             }),
             html.Span(industry_name.replace('_', ' ').title(), style={
                 'fontWeight': '600',
-                'fontSize': '14px',
+                'fontSize': '9px',
                 'marginRight': '10px'
             }),
             html.Span(sentiment, style={
@@ -245,7 +245,7 @@ def create_industry_section(industry_name: str, industry_data: dict, sector_name
                 'color': 'white',
                 'padding': '2px 6px',
                 'borderRadius': '3px',
-                'fontSize': '10px',
+                'fontSize': '9px',
                 'fontWeight': 'bold',
                 'marginRight': '8px'
             }),
@@ -256,14 +256,14 @@ def create_industry_section(industry_name: str, industry_data: dict, sector_name
             }),
             html.Span(f"({industry_data['total_count']} tickers)", style={
                 'color': '#777',
-                'fontSize': '10px'
+                'fontSize': '9px'
             })
         ], style={
-            'padding': '10px 15px',
+            'padding': '6px 10px',
             'cursor': 'pointer',
             'backgroundColor': '#3a3a3a',
             'borderRadius': '4px',
-            'marginBottom': '5px',
+            'marginBottom': '3px',
             'transition': 'background-color 0.2s'
         }, className='industry-header', id={'type': 'industry-header', 'id': industry_id}),
 
@@ -275,7 +275,7 @@ def create_industry_section(industry_name: str, industry_data: dict, sector_name
             'borderRadius': '4px',
             'overflow': 'hidden'
         })
-    ], style={'marginLeft': '20px', 'marginBottom': '8px'})
+    ], style={'marginLeft': '20px', 'marginBottom': '4px'})
 
 
 def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
@@ -306,7 +306,7 @@ def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
             }),
             html.Span(sector_name.replace('_', ' ').title(), style={
                 'fontWeight': 'bold',
-                'fontSize': '16px',
+                'fontSize': '9px',
                 'marginRight': '12px'
             }),
             html.Span(sentiment, style={
@@ -320,7 +320,7 @@ def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
             }),
             html.Span(f"Avg Rank: {avg_rank:.0f}", style={
                 'color': '#aaa',
-                'fontSize': '12px',
+                'fontSize': '11px',
                 'marginRight': '10px'
             }),
             html.Span(f"({meta.get('total_count', 0)} tickers)", style={
@@ -328,7 +328,7 @@ def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
                 'fontSize': '11px'
             })
         ], style={
-            'padding': '15px 20px',
+            'padding': '8px 12px',
             'cursor': 'pointer',
             'backgroundColor': '#454545',
             'borderRadius': '6px',
@@ -387,20 +387,20 @@ layout = html.Div([
                     placeholder='Search sectors, industries, or tickers...',
                     debounce=True,
                     style={
-                        'width': '400px',
-                        'padding': '6px 12px',
+                        'width': '280px',
+                        'padding': '4px 8px',
                         'borderRadius': '4px',
                         'border': '1px solid #495057',
                         'backgroundColor': '#495057',
                         'color': 'white',
-                        'fontSize': '12px'
+                        'fontSize': '11px'
                     }
                 )
             ], style={
                 'display': 'flex',
                 'alignItems': 'center',
                 'backgroundColor': '#343a40',
-                'padding': '10px 15px',
+                'padding': '6px 10px',
                 'borderRadius': '4px',
                 'marginBottom': '20px',
                 'border': '1px solid #495057'
@@ -412,7 +412,7 @@ layout = html.Div([
                 'overflowY': 'auto',
                 'padding': '10px'
             })
-        ], className="panel", style={'flex': '1', 'paddingRight': '15px'}),
+        ], className="panel", style={'flex': '0.6', 'paddingRight': '10px'}),
 
         # Right panel: preview graph
         html.Div([
