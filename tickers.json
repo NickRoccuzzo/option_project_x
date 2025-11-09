@@ -7341,23 +7341,44 @@
       }
     ],
     "T_Rex": [
-      {
-        "symbol": "MSTU",
-        "full_name": "T_Rex 2X Long MSTR Daily Target ETF"
-      },
-      {
-        "symbol": "MSTZ",
-        "full_name": "T_Rex 2X Inverse MSTR Daily Target ETF"
-      },
-      {
-        "symbol": "TSLT",
-        "full_name": "T_Rex 2X Long Tesla Daily Target ETF"
-      },
-      {
-        "symbol": "TSLZ",
-        "full_name": "T-Rex 2X Inverse Tesla Daily Target ETF"
-      }
-    ],
+  { "symbol": "MSTU", "full_name": "T-Rex 2X Long Strategy Daily Target ETF" },
+  { "symbol": "NVDX", "full_name": "T-Rex 2X Long NVIDIA Daily Target ETF" },
+  { "symbol": "TSLT", "full_name": "T-Rex 2X Long Tesla Daily Target ETF" },
+  { "symbol": "BTCL", "full_name": "T-Rex 2X Long Bitcoin Daily Target ETF" },
+  { "symbol": "ETU",  "full_name": "T-Rex 2X Long Ether Daily Target ETF" },
+  { "symbol": "CCUP", "full_name": "T-Rex 2X Long Circle Daily Target ETF" },
+  { "symbol": "CRWU", "full_name": "T-Rex 2X Long CoreWeave Daily Target ETF" },
+  { "symbol": "AAPX", "full_name": "T-Rex 2X Long Apple Daily Target ETF" },
+  { "symbol": "GOOX", "full_name": "T-Rex 2X Long Alphabet Daily Target ETF" },
+  { "symbol": "MSFX", "full_name": "T-Rex 2X Long Microsoft Daily Target ETF" },
+  { "symbol": "NFLU", "full_name": "T-Rex 2X Long Netflix Daily Target ETF" },
+  { "symbol": "ROBN", "full_name": "T-Rex 2X Long Robinhood Daily Target ETF" },
+  { "symbol": "ARMU", "full_name": "T-Rex 2X Long Arm Daily Target ETF" },
+  { "symbol": "DJTU", "full_name": "T-Rex 2X Long Trump Media Daily Target ETF" },
+  { "symbol": "RBLU", "full_name": "T-Rex 2X Long Roblox Daily Target ETF" },
+  { "symbol": "GMEU", "full_name": "T-Rex 2X Long GameStop Daily Target ETF" },
+  { "symbol": "SNOU", "full_name": "T-Rex 2X Long Snowflake Daily Target ETF" },
+  { "symbol": "SMUP", "full_name": "T-Rex 2X Long NuScale Power Daily Target ETF" },
+  { "symbol": "DKUP", "full_name": "T-Rex 2X Long DraftKings Daily Target ETF" },
+  { "symbol": "BULU", "full_name": "T-Rex 2X Long Webull Daily Target ETF" },
+  { "symbol": "GLXU", "full_name": "T-Rex 2X Long Galaxy Daily Target ETF" },
+  { "symbol": "AFRU", "full_name": "T-Rex 2X Long Affirm Daily Target ETF" },
+  { "symbol": "AXUP", "full_name": "T-Rex 2X Long AXON Daily Target ETF" },
+  { "symbol": "KTUP", "full_name": "T-Rex 2X Long Kratos Daily Target ETF" },
+  { "symbol": "TTDU", "full_name": "T-Rex 2X Long Trade Desk Daily Target ETF" },
+  { "symbol": "BKNU", "full_name": "T-Rex 2X Long Booking Daily Target ETF" },
+  { "symbol": "PXIU", "full_name": "T-Rex 2X Long Upexi Daily Target ETF" },
+  { "symbol": "BMNU", "full_name": "T-Rex 2X Long BitMine Daily Target ETF" },
+  { "symbol": "SBTU", "full_name": "T-Rex 2X Long SharpLink Daily Target ETF" },
+
+  { "symbol": "MSTZ", "full_name": "T-Rex 2X Inverse Strategy Daily Target ETF" },
+  { "symbol": "NVDQ", "full_name": "T-Rex 2X Inverse NVIDIA Daily Target ETF" },
+  { "symbol": "TSLZ", "full_name": "T-Rex 2X Inverse Tesla Daily Target ETF" },
+  { "symbol": "BTCZ", "full_name": "T-Rex 2X Inverse Bitcoin Daily Target ETF" },
+  { "symbol": "ETQ",  "full_name": "T-Rex 2X Inverse Ether Daily Target ETF" },
+  { "symbol": "CRCD", "full_name": "T-Rex 2X Inverse Circle Daily Target ETF" },
+  { "symbol": "CORD", "full_name": "T-Rex 2X Inverse CoreWeave Daily Target ETF" }
+],
     "Grayscale": [
       {
         "symbol": "ETHE",
@@ -7374,6 +7395,10 @@
       {
         "symbol": "BTC",
         "full_name": "Grayscale Bitcoin Mini Trust ETF"
+      },
+      {
+        "symbol": "GSOL",
+        "full_name": "Grayscale Solana Trust ETF"
       }
     ],
     "Fidelity": [

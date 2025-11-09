@@ -1,6 +1,7 @@
 """
 Sector View page - hierarchical navigation of sectors, industries, and tickers
-with aggregated bullish/bearish/neutral sentiment analysis.
+with aggregated bullish/bearish/neutral sentiment analysis, top rank indicators,
+and unusual volume highlighting.
 """
 
 import logging
@@ -9,6 +10,7 @@ from collections import defaultdict
 
 import dash
 import pandas as pd
+import numpy as np
 import sqlite3
 from dash import html, dcc, Input, Output, State, callback_context
 import dash_bootstrap_components as dbc
@@ -24,6 +26,22 @@ dash.register_page(__name__, path="/sector-view", name="Sector View")
 
 # Database path
 SQLITE_DB_PATH = Path("options.db")
+
+# Month abbreviations
+MONTH_NAMES = {
+    '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr',
+    '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug',
+    '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'
+}
+
+
+def format_month_display(yyyy_mm: str) -> str:
+    """Convert YYYY-MM format to readable month name format."""
+    try:
+        year, month = yyyy_mm.split('-')
+        return f"{MONTH_NAMES.get(month, month)} {year}"
+    except (ValueError, AttributeError):
+        return str(yyyy_mm)
 
 
 def load_sector_data() -> pd.DataFrame:
@@ -72,13 +90,101 @@ def load_sector_data() -> pd.DataFrame:
     return df
 
 
-def calculate_sentiment_scores(df: pd.DataFrame) -> dict:
+def load_unusual_volume_data() -> pd.DataFrame:
+    """
+    Load unusual volume data from database.
+    Returns DataFrame with ticker, expiration_date, and month columns.
+    """
+    if not SQLITE_DB_PATH.exists():
+        logger.warning(f"Unusual volume database not found at {SQLITE_DB_PATH}")
+        return pd.DataFrame()
+
+    try:
+        with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
+            df = pd.read_sql_query(
+                """
+                SELECT DISTINCT
+                    ticker,
+                    expiration_date
+                FROM unusual_volume_report
+                """,
+                conn
+            )
+    except Exception as e:
+        logger.error(f"Failed to load unusual volume data: {e}")
+        return pd.DataFrame()
+
+    if df.empty:
+        logger.info("No unusual volume data found")
+        return df
+
+    # Process dates
+    df['expiration_date'] = pd.to_datetime(df['expiration_date'], errors='coerce')
+    df = df.dropna(subset=['expiration_date'])
+
+    if df.empty:
+        logger.info("No valid expiration dates in unusual volume data")
+        return df
+
+    # Compute DTE
+    today = np.datetime64(pd.Timestamp.today().normalize(), 'D')
+    exp = df['expiration_date'].values.astype('datetime64[D]')
+    df['DTE'] = np.busday_count(today, exp)
+
+    # Filter for DTE >= 2
+    df = df[df['DTE'] >= 2]
+
+    if df.empty:
+        logger.info("No unusual volume data with DTE >= 2")
+        return df
+
+    # Extract month (YYYY-MM)
+    df['month'] = df['expiration_date'].dt.strftime('%Y-%m')
+
+    logger.info(f"Loaded {len(df)} unusual volume records across {df['ticker'].nunique()} tickers")
+
+    return df
+
+
+def get_unusual_months() -> list:
+    """Get available months from unusual volume data."""
+    df = load_unusual_volume_data()
+    if df.empty:
+        return []
+
+    months = sorted(df['month'].unique())
+    return [
+        {"label": format_month_display(month), "value": month}
+        for month in months
+    ]
+
+
+def get_unusual_tickers(selected_month: str = None) -> set:
+    """Get set of tickers with unusual volume for selected month."""
+    df = load_unusual_volume_data()
+    if df.empty:
+        logger.info("No unusual tickers - empty dataframe")
+        return set()
+
+    if selected_month:
+        df = df[df['month'] == selected_month]
+        logger.info(f"Found {len(df)} unusual records for month {selected_month}")
+
+    tickers = set(df['ticker'].unique())
+    logger.info(f"Returning {len(tickers)} unusual tickers: {list(tickers)[:10] if tickers else 'none'}")
+    return tickers
+
+
+def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: set = None) -> dict:
     """
     Calculate aggregated sentiment scores for sectors and industries.
-    Returns nested dict: {sector: {industry: {tickers: [], sentiment: str, avg_rank: float}}}
+    Returns nested dict with metadata including top ranks and unusual volume flags.
     """
     if df.empty:
         return {}
+
+    if unusual_tickers is None:
+        unusual_tickers = set()
 
     hierarchy = defaultdict(lambda: defaultdict(lambda: {
         'tickers': [],
@@ -90,12 +196,14 @@ def calculate_sentiment_scores(df: pd.DataFrame) -> dict:
     for _, row in df.iterrows():
         sector = row['sector']
         industry = row['industry']
+        has_unusual = row['symbol'] in unusual_tickers
 
         hierarchy[sector][industry]['tickers'].append({
             'symbol': row['symbol'],
             'structure': row['structure'],
             'rank': row['rank'],
-            'expiration_date': row['expiration_date']
+            'expiration_date': row['expiration_date'],
+            'has_unusual': has_unusual
         })
         hierarchy[sector][industry]['structures'].append(row['structure'])
         hierarchy[sector][industry]['ranks'].append(row['rank'])
@@ -106,6 +214,8 @@ def calculate_sentiment_scores(df: pd.DataFrame) -> dict:
         result[sector] = {}
         sector_structures = []
         sector_ranks = []
+        sector_has_top100 = False
+        sector_has_unusual = False
 
         for industry, data in industries.items():
             structures = data['structures']
@@ -126,18 +236,28 @@ def calculate_sentiment_scores(df: pd.DataFrame) -> dict:
                 sentiment = "NEUTRAL"
 
             avg_rank = sum(ranks) / len(ranks) if ranks else 999
+            min_rank = min(ranks) if ranks else 999
+            has_top100 = any(r <= 100 for r in ranks)
+            has_unusual = any(t['has_unusual'] for t in data['tickers'])
 
             result[sector][industry] = {
                 'tickers': data['tickers'],
                 'sentiment': sentiment,
                 'avg_rank': avg_rank,
+                'min_rank': min_rank,
                 'bullish_count': bullish_count,
                 'bearish_count': bearish_count,
-                'total_count': total
+                'total_count': total,
+                'has_top100': has_top100,
+                'has_unusual': has_unusual
             }
 
             sector_structures.extend(structures)
             sector_ranks.extend(ranks)
+            if has_top100:
+                sector_has_top100 = True
+            if has_unusual:
+                sector_has_unusual = True
 
         # Calculate sector sentiment
         bullish_count = sector_structures.count('BULLISH')
@@ -154,16 +274,49 @@ def calculate_sentiment_scores(df: pd.DataFrame) -> dict:
             sector_sentiment = "NEUTRAL"
 
         sector_avg_rank = sum(sector_ranks) / len(sector_ranks) if sector_ranks else 999
+        sector_min_rank = min(sector_ranks) if sector_ranks else 999
 
         result[sector]['_meta'] = {
             'sentiment': sector_sentiment,
             'avg_rank': sector_avg_rank,
+            'min_rank': sector_min_rank,
             'bullish_count': bullish_count,
             'bearish_count': bearish_count,
-            'total_count': total
+            'total_count': total,
+            'has_top100': sector_has_top100,
+            'has_unusual': sector_has_unusual
         }
 
     return result
+
+
+import colorsys
+
+def get_rank_color(rank: int) -> str:
+    """Color ramp that glows more the stronger the rank."""
+    # Clamp rank to avoid division issues
+    rank = max(1, min(rank, 150))
+
+    if rank <= 20:
+        # Map rank 1 → 0.0 and rank 20 → 1.0
+        t = (rank - 1) / 19
+
+        # Hue from bright cyan (0.48) to cool steel-blue (0.63)
+        h = 0.48 + (0.63 - 0.48) * t
+        # Saturation *increases* as rank improves (stronger color)
+        s = 1.0 - 0.4 * t
+        # Value (brightness) also increases slightly near the top
+        v = 0.7 + (1.0 - 0.7) * (1 - t)**1.2
+
+        r, g, b = colorsys.hsv_to_rgb(h, s, v)
+        return "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
+
+    elif rank <= 100:
+        # Fade softly into desaturated gray-blues
+        gray = 150 + int((rank - 20) / 80 * 70)
+        return "#{0:02x}{0:02x}{0:02x}".format(gray)
+    else:
+        return "#c5c5c5"
 
 
 def get_sentiment_color(sentiment: str) -> str:
@@ -177,50 +330,88 @@ def get_sentiment_color(sentiment: str) -> str:
 
 
 def create_ticker_row(ticker_data: dict, is_last: bool = False) -> html.Div:
-    """Create a single ticker row."""
+    """Create a single ticker row with rank and unusual indicators."""
     sentiment_color = get_sentiment_color(ticker_data['structure'])
+    rank = ticker_data['rank']
+    has_unusual = ticker_data.get('has_unusual', False)
+
+    # Get rank color and border
+    rank_color = get_rank_color(rank)
+    border_style = f"2px solid {rank_color}" if rank <= 100 else "none"
+
+    # Unusual indicator
+    unusual_badge = None
+    if has_unusual:
+        unusual_badge = html.Span("🔥", style={
+            'fontSize': '12px',
+            'marginLeft': '5px'
+        }, title='Unusual Volume')
 
     return html.Div([
         html.Div([
             html.Span(ticker_data['symbol'], style={
                 'fontWeight': 'bold',
-                'marginRight': '10px',
+                'marginRight': '8px',
                 'fontSize': '11px'
             }),
             html.Span(get_full_name(ticker_data['symbol']), style={
                 'color': '#aaa',
-                'fontSize': '11px',
-                'marginRight': '10px'
+                'fontSize': '10px',
+                'marginRight': '8px'
             }),
             html.Span(ticker_data['structure'], style={
                 'backgroundColor': sentiment_color,
                 'color': 'white',
-                'padding': '2px 8px',
+                'padding': '1px 6px',
                 'borderRadius': '3px',
                 'fontSize': '9px',
                 'fontWeight': 'bold',
-                'marginRight': '10px'
+                'marginRight': '6px'
             }),
-            html.Span(f"Rank #{ticker_data['rank']}", style={
-                'color': '#888',
-                'fontSize': '11px'
-            })
+            html.Span(f"#{rank}", style={
+                'color': rank_color,
+                'fontSize': '10px',
+                'fontWeight': 'bold' if rank <= 100 else 'normal'
+            }),
+            unusual_badge if has_unusual else html.Span()
         ], style={
-            'padding': '6px 12px',
+            'padding': '4px 10px',
             'borderBottom': '1px solid #444' if not is_last else 'none',
+            'borderLeft': border_style,
             'cursor': 'pointer',
             'transition': 'background-color 0.2s'
         }, className='ticker-row', id={'type': 'ticker-row', 'symbol': ticker_data['symbol'], 'expiry': ticker_data['expiration_date']})
-    ], style={'marginLeft': '40px'})
+    ], style={'marginLeft': '30px'})
 
 
 def create_industry_section(industry_name: str, industry_data: dict, sector_name: str) -> html.Div:
-    """Create an industry collapsible section."""
+    """Create an industry collapsible section with indicators."""
     sentiment = industry_data['sentiment']
     sentiment_color = get_sentiment_color(sentiment)
-    avg_rank = industry_data['avg_rank']
+    min_rank = industry_data['min_rank']
+    has_top100 = industry_data['has_top100']
+    has_unusual = industry_data['has_unusual']
 
     industry_id = f"{sector_name}_{industry_name}".replace(' ', '_').replace('&', 'and')
+
+    # Get rank color for border
+    rank_color = get_rank_color(min_rank)
+    border_style = f"1px solid {rank_color}" if has_top100 else "1px solid transparent"
+
+    # Indicators
+    indicators = []
+    if has_top100:
+        indicators.append(html.Span(f"★ #{min_rank}", style={
+            'color': rank_color,
+            'fontSize': '9px',
+            'fontWeight': 'bold',
+            'marginRight': '6px'
+        }))
+    if has_unusual:
+        indicators.append(html.Span("🔥", style={
+            'fontSize': '11px',
+            'marginRight': '4px'
+        }, title='Contains unusual volume'))
 
     ticker_rows = [
         create_ticker_row(ticker, i == len(industry_data['tickers']) - 1)
@@ -230,62 +421,80 @@ def create_industry_section(industry_name: str, industry_data: dict, sector_name
     return html.Div([
         html.Div([
             html.Span("▶", id={'type': 'industry-arrow', 'id': industry_id}, style={
-                'marginRight': '8px',
+                'marginRight': '6px',
                 'fontSize': '8px',
                 'display': 'inline-block',
-                'transition': 'transform 0.29s'
+                'transition': 'transform 0.2s'
             }),
             html.Span(industry_name.replace('_', ' ').title(), style={
                 'fontWeight': '600',
                 'fontSize': '9px',
-                'marginRight': '10px'
+                'marginRight': '8px'
             }),
             html.Span(sentiment, style={
                 'backgroundColor': sentiment_color,
                 'color': 'white',
-                'padding': '2px 6px',
+                'padding': '1px 5px',
                 'borderRadius': '3px',
-                'fontSize': '9px',
+                'fontSize': '8px',
                 'fontWeight': 'bold',
-                'marginRight': '8px'
+                'marginRight': '6px'
             }),
-            html.Span(f"Avg Rank: {avg_rank:.0f}", style={
-                'color': '#999',
-                'fontSize': '11px',
-                'marginRight': '8px'
-            }),
-            html.Span(f"({industry_data['total_count']} tickers)", style={
+            *indicators,
+            html.Span(f"({industry_data['total_count']})", style={
                 'color': '#777',
                 'fontSize': '9px'
             })
         ], style={
-            'padding': '6px 10px',
+            'padding': '4px 8px',
             'cursor': 'pointer',
             'backgroundColor': '#3a3a3a',
-            'borderRadius': '4px',
-            'marginBottom': '3px',
+            'borderRadius': '3px',
+            'marginBottom': '2px',
+            'border': border_style,
             'transition': 'background-color 0.2s'
         }, className='industry-header', id={'type': 'industry-header', 'id': industry_id}),
 
         html.Div(ticker_rows, id={'type': 'industry-content', 'id': industry_id}, style={
             'display': 'none',
-            'marginTop': '5px',
-            'marginBottom': '10px',
+            'marginTop': '3px',
+            'marginBottom': '6px',
             'backgroundColor': '#2a2a2a',
-            'borderRadius': '4px',
+            'borderRadius': '3px',
             'overflow': 'hidden'
         })
-    ], style={'marginLeft': '20px', 'marginBottom': '4px'})
+    ], style={'marginLeft': '15px', 'marginBottom': '3px'})
 
 
 def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
-    """Create a sector collapsible section."""
+    """Create a sector collapsible section with indicators."""
     meta = sector_data.get('_meta', {})
     sentiment = meta.get('sentiment', 'NEUTRAL')
     sentiment_color = get_sentiment_color(sentiment)
-    avg_rank = meta.get('avg_rank', 999)
+    min_rank = meta.get('min_rank', 999)
+    has_top100 = meta.get('has_top100', False)
+    has_unusual = meta.get('has_unusual', False)
 
     sector_id = sector_name.replace(' ', '_').replace('&', 'and')
+
+    # Get rank color for border
+    rank_color = get_rank_color(min_rank)
+    border_style = f"2px solid {rank_color}" if has_top100 else "1px solid #555"
+
+    # Indicators
+    indicators = []
+    if has_top100:
+        indicators.append(html.Span(f"★ #{min_rank}", style={
+            'color': rank_color,
+            'fontSize': '10px',
+            'fontWeight': 'bold',
+            'marginRight': '8px'
+        }))
+    if has_unusual:
+        indicators.append(html.Span("🔥", style={
+            'fontSize': '12px',
+            'marginRight': '6px'
+        }, title='Contains unusual volume'))
 
     # Sort industries by avg_rank
     industries = [(k, v) for k, v in sector_data.items() if k != '_meta']
@@ -299,50 +508,46 @@ def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
     return html.Div([
         html.Div([
             html.Span("▶", id={'type': 'sector-arrow', 'id': sector_id}, style={
-                'marginRight': '10px',
-                'fontSize': '14px',
+                'marginRight': '8px',
+                'fontSize': '12px',
                 'display': 'inline-block',
                 'transition': 'transform 0.2s'
             }),
             html.Span(sector_name.replace('_', ' ').title(), style={
                 'fontWeight': 'bold',
                 'fontSize': '9px',
-                'marginRight': '12px'
+                'marginRight': '10px'
             }),
             html.Span(sentiment, style={
                 'backgroundColor': sentiment_color,
                 'color': 'white',
-                'padding': '3px 8px',
-                'borderRadius': '4px',
-                'fontSize': '11px',
+                'padding': '2px 6px',
+                'borderRadius': '3px',
+                'fontSize': '10px',
                 'fontWeight': 'bold',
-                'marginRight': '10px'
+                'marginRight': '8px'
             }),
-            html.Span(f"Avg Rank: {avg_rank:.0f}", style={
-                'color': '#aaa',
-                'fontSize': '11px',
-                'marginRight': '10px'
-            }),
-            html.Span(f"({meta.get('total_count', 0)} tickers)", style={
+            *indicators,
+            html.Span(f"({meta.get('total_count', 0)})", style={
                 'color': '#888',
-                'fontSize': '11px'
+                'fontSize': '10px'
             })
         ], style={
-            'padding': '8px 12px',
+            'padding': '5px 10px',
             'cursor': 'pointer',
             'backgroundColor': '#454545',
-            'borderRadius': '6px',
-            'marginBottom': '8px',
-            'border': '1px solid #555',
+            'borderRadius': '4px',
+            'marginBottom': '5px',
+            'border': border_style,
             'transition': 'background-color 0.2s'
         }, className='sector-header', id={'type': 'sector-header', 'id': sector_id}),
 
         html.Div(industry_sections, id={'type': 'sector-content', 'id': sector_id}, style={
             'display': 'none',
-            'marginTop': '8px',
-            'marginBottom': '15px'
+            'marginTop': '5px',
+            'marginBottom': '10px'
         })
-    ], style={'marginBottom': '12px'})
+    ], style={'marginBottom': '8px'})
 
 
 layout = html.Div([
@@ -350,69 +555,107 @@ layout = html.Div([
     html.H2("Sector View", style={
         'textAlign': 'center',
         'color': ThemeColors.TEXT_PRIMARY,
-        'marginBottom': '15px'
+        'marginBottom': '10px',
+        'fontSize': '18px'
     }),
 
-    html.P(
-        "Hierarchical view of market structure by sector, industry, and ticker. "
-        "Sentiment is calculated based on the majority structure within each grouping.",
-        style={
-            'fontSize': '11px',
-            'fontStyle': 'italic',
-            'marginBottom': '15px',
-            'color': ThemeColors.TEXT_PRIMARY,
-            'textAlign': 'center',
-            'padding': '6px 10px',
-            'backgroundColor': 'rgba(52, 152, 219, 0.1)',
-            'borderRadius': '4px',
-            'border': '1px solid rgba(52, 152, 219, 0.2)'
-        }
-    ),
+    html.P([
+        "Hierarchical view by sector, industry, and ticker. ",
+        html.Span("★", style={'color': '#FFD700'}),
+        " = Top 100 rank • ",
+        html.Span("🔥", style={'fontSize': '11px'}),
+        " = Unusual volume"
+    ], style={
+        'fontSize': '11px',
+        'fontStyle': 'italic',
+        'marginBottom': '12px',
+        'color': ThemeColors.TEXT_PRIMARY,
+        'textAlign': 'center',
+        'padding': '5px 10px',
+        'backgroundColor': 'rgba(52, 152, 219, 0.1)',
+        'borderRadius': '4px',
+        'border': '1px solid rgba(52, 152, 219, 0.2)'
+    }),
 
     html.Div([
-        # Left panel: search + hierarchy
+        # Left panel: filters + hierarchy
         html.Div([
-            # Search bar
+            # Filter controls
             html.Div([
-                html.Span("Search:", style={
-                    'fontSize': '11px',
-                    'fontWeight': 'bold',
-                    'color': 'white',
-                    'marginRight': '10px',
-                    'lineHeight': '32px'
-                }),
-                dcc.Input(
-                    id='sector-search',
-                    type='text',
-                    placeholder='Search sectors, industries, or tickers...',
-                    debounce=True,
-                    style={
-                        'width': '280px',
-                        'padding': '4px 8px',
-                        'borderRadius': '4px',
-                        'border': '1px solid #495057',
-                        'backgroundColor': '#495057',
+                # Search bar
+                html.Div([
+                    html.Span("Search:", style={
+                        'fontSize': '11px',
+                        'fontWeight': 'bold',
                         'color': 'white',
-                        'fontSize': '11px'
-                    }
-                )
+                        'marginRight': '8px',
+                        'lineHeight': '28px'
+                    }),
+                    dcc.Input(
+                        id='sector-search',
+                        type='text',
+                        placeholder='Sectors, industries, tickers...',
+                        debounce=True,
+                        style={
+                            'width': '200px',
+                            'padding': '4px 8px',
+                            'borderRadius': '4px',
+                            'border': '1px solid #495057',
+                            'backgroundColor': '#495057',
+                            'color': 'white',
+                            'fontSize': '11px',
+                            'height': '28px'
+                        }
+                    )
+                ], style={
+                    'display': 'flex',
+                    'alignItems': 'center',
+                    'marginRight': '10px'
+                }),
+
+                # Unusual volume month filter
+                html.Div([
+                    html.Span("Unusual:", style={
+                        'fontSize': '11px',
+                        'fontWeight': 'bold',
+                        'color': 'white',
+                        'marginRight': '6px',
+                        'lineHeight': '28px'
+                    }),
+                    dcc.Dropdown(
+                        id='unusual-month-dropdown',
+                        options=[],
+                        value=None,
+                        placeholder='All Months',
+                        clearable=True,
+                        style={
+                            'width': '120px',
+                            'fontSize': '11px',
+                            'minHeight': '28px'
+                        },
+                        className='compact-dropdown'
+                    )
+                ], style={
+                    'display': 'flex',
+                    'alignItems': 'center'
+                })
             ], style={
                 'display': 'flex',
                 'alignItems': 'center',
                 'backgroundColor': '#343a40',
                 'padding': '6px 10px',
                 'borderRadius': '4px',
-                'marginBottom': '20px',
+                'marginBottom': '12px',
                 'border': '1px solid #495057'
             }),
 
             # Sector hierarchy container
             html.Div(id='sector-hierarchy', style={
-                'maxHeight': '600px',
+                'maxHeight': '650px',
                 'overflowY': 'auto',
-                'padding': '10px'
+                'padding': '8px'
             })
-        ], className="panel", style={'flex': '0.6', 'paddingRight': '10px'}),
+        ], className="panel", style={'flex': '0.55', 'paddingRight': '10px'}),
 
         # Right panel: preview graph
         html.Div([
@@ -433,21 +676,28 @@ layout = html.Div([
         'display': 'flex',
         'flexDirection': 'row',
         'alignItems': 'flex-start',
-        'marginTop': '15px'
+        'marginTop': '10px'
     }),
-
-    # Hidden div to store clicked ticker info
-    dcc.Store(id='clicked-ticker-store')
 
 ], style={'padding': '15px'})
 
 
 @dash.callback(
-    Output('sector-hierarchy', 'children'),
+    Output('unusual-month-dropdown', 'options'),
     Input('sector-search', 'value')
 )
-def update_hierarchy(search_term: str):
-    """Build and filter the sector hierarchy."""
+def populate_unusual_months(search_value):
+    """Populate unusual volume month dropdown."""
+    return get_unusual_months()
+
+
+@dash.callback(
+    Output('sector-hierarchy', 'children'),
+    [Input('sector-search', 'value'),
+     Input('unusual-month-dropdown', 'value')]
+)
+def update_hierarchy(search_term: str, unusual_month: str):
+    """Build and filter the sector hierarchy with unusual volume highlighting."""
     df = load_sector_data()
 
     if df.empty:
@@ -456,6 +706,14 @@ def update_hierarchy(search_term: str):
             'padding': '40px',
             'color': '#888'
         })
+
+    # Get unusual tickers for selected month
+    unusual_tickers = set()
+    if unusual_month:
+        unusual_tickers = get_unusual_tickers(unusual_month)
+        logger.info(f"Update hierarchy: {len(unusual_tickers)} unusual tickers for {unusual_month}")
+    else:
+        logger.info("Update hierarchy: No unusual month selected")
 
     # Filter by search term
     if search_term:
@@ -473,8 +731,8 @@ def update_hierarchy(search_term: str):
             'color': '#888'
         })
 
-    # Calculate sentiment scores
-    hierarchy = calculate_sentiment_scores(df)
+    # Calculate sentiment scores with unusual volume data
+    hierarchy = calculate_sentiment_scores(df, unusual_tickers)
 
     # Sort sectors by avg_rank
     sectors_sorted = sorted(
@@ -497,10 +755,10 @@ def update_hierarchy(search_term: str):
     prevent_initial_call=True
 )
 def update_preview_graph(n_clicks_list):
+    """Update preview graph when ticker is clicked."""
     ctx = callback_context
 
     if not ctx.triggered or not any(n_clicks_list):
-        # No clicks yet
         return placeholder_fig("Select a ticker on the left")
 
     # Extract which ticker was clicked
@@ -514,23 +772,29 @@ def update_preview_graph(n_clicks_list):
         return placeholder_fig("Unable to read ticker info")
 
     try:
-        return make_option_chain_figure(symbol, expiry)
+        fig = make_option_chain_figure(symbol, show_unusual=True, highlight_expiry=expiry)
+
+        # Force fresh autoscale
+        fig.update_layout(uirevision=None, autosize=True)
+        fig.update_xaxes(autorange=True)
+        fig.update_yaxes(autorange=True)
+
+        return fig
     except Exception as e:
         logger.error(f"Failed to build graph for {symbol}: {e}")
-        return placeholder_fig("Unable to load option chain preview")
+        return placeholder_fig(f"Unable to load {symbol}")
 
 
-# Clientside callback for collapsible sections (more responsive)
+# Clientside callback for collapsible sections
 dash.clientside_callback(
     """
     function(children) {
         if (!children) return window.dash_clientside.no_update;
         
         setTimeout(() => {
-            // Get all sector headers and toggle their content
+            // Sector headers
             const headers = document.querySelectorAll('.sector-header');
             headers.forEach(header => {
-                // Remove existing listeners
                 const newHeader = header.cloneNode(true);
                 header.parentNode.replaceChild(newHeader, header);
                 
@@ -539,7 +803,6 @@ dash.clientside_callback(
                     const headerData = JSON.parse(this.id);
                     const sectorId = headerData.id;
                     
-                    // Find matching content div
                     const allDivs = document.querySelectorAll('div');
                     let contentDiv = null;
                     allDivs.forEach(div => {
@@ -567,7 +830,6 @@ dash.clientside_callback(
             // Industry headers
             const indHeaders = document.querySelectorAll('.industry-header');
             indHeaders.forEach(header => {
-                // Remove existing listeners
                 const newHeader = header.cloneNode(true);
                 header.parentNode.replaceChild(newHeader, header);
                 
@@ -576,7 +838,6 @@ dash.clientside_callback(
                     const headerData = JSON.parse(this.id);
                     const industryId = headerData.id;
                     
-                    // Find matching content div
                     const allDivs = document.querySelectorAll('div');
                     let contentDiv = null;
                     allDivs.forEach(div => {
@@ -601,7 +862,7 @@ dash.clientside_callback(
                 });
             });
             
-            // Ticker rows hover
+            // Ticker row hover effects
             const tickerRows = document.querySelectorAll('.ticker-row');
             tickerRows.forEach(row => {
                 row.addEventListener('mouseenter', function() {
