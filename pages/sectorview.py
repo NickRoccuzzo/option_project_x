@@ -93,7 +93,7 @@ def load_sector_data() -> pd.DataFrame:
 def load_unusual_volume_data() -> pd.DataFrame:
     """
     Load unusual volume data from database.
-    Returns DataFrame with ticker, expiration_date, and month columns.
+    Returns DataFrame with ticker, expiration_date, total_spent, and month columns.
     """
     if not SQLITE_DB_PATH.exists():
         logger.warning(f"Unusual volume database not found at {SQLITE_DB_PATH}")
@@ -103,9 +103,10 @@ def load_unusual_volume_data() -> pd.DataFrame:
         with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
             df = pd.read_sql_query(
                 """
-                SELECT DISTINCT
+                SELECT
                     ticker,
-                    expiration_date
+                    expiration_date,
+                    total_spent
                 FROM unusual_volume_report
                 """,
                 conn
@@ -141,9 +142,14 @@ def load_unusual_volume_data() -> pd.DataFrame:
     # Extract month (YYYY-MM)
     df['month'] = df['expiration_date'].dt.strftime('%Y-%m')
 
-    logger.info(f"Loaded {len(df)} unusual volume records across {df['ticker'].nunique()} tickers")
+    # Aggregate total_spent by ticker and month
+    df_agg = df.groupby(['ticker', 'month']).agg({
+        'total_spent': 'sum'
+    }).reset_index()
 
-    return df
+    logger.info(f"Loaded {len(df)} unusual volume records across {df_agg['ticker'].nunique()} tickers")
+
+    return df_agg
 
 
 def get_unusual_months() -> list:
@@ -159,54 +165,78 @@ def get_unusual_months() -> list:
     ]
 
 
-def get_unusual_tickers(selected_month: str = None) -> set:
-    """Get set of tickers with unusual volume for selected month."""
-    df = load_unusual_volume_data()
+# [FIX] This function now correctly aggregates for "All Months"
+def get_unusual_tickers(selected_month: str = None) -> dict:
+    """
+    Get dict of tickers with unusual volume.
+    If selected_month is None, aggregate across ALL months.
+    Returns dict: {ticker: total_spent}
+    """
+    df = load_unusual_volume_data()  # This is (ticker, month, total_spent)
     if df.empty:
         logger.info("No unusual tickers - empty dataframe")
-        return set()
+        return {}
 
     if selected_month:
-        df = df[df['month'] == selected_month]
-        logger.info(f"Found {len(df)} unusual records for month {selected_month}")
+        # Case 1: A specific month is selected
+        df_filtered = df[df['month'] == selected_month]
+        logger.info(f"Found {len(df_filtered)} unusual records for month {selected_month}")
+        ticker_dict = dict(zip(df_filtered['ticker'], df_filtered['total_spent']))
+    else:
+        # Case 2 (FIXED): No month is selected, so aggregate all months
+        logger.info("Aggregating unusual volume across all months")
+        df_agg_all = df.groupby('ticker').agg({
+            'total_spent': 'sum'
+        }).reset_index()
+        ticker_dict = dict(zip(df_agg_all['ticker'], df_agg_all['total_spent']))
 
-    tickers = set(df['ticker'].unique())
-    logger.info(f"Returning {len(tickers)} unusual tickers: {list(tickers)[:10] if tickers else 'none'}")
-    return tickers
+    logger.info(f"Returning {len(ticker_dict)} unusual tickers with total spent")
+    return ticker_dict
 
 
-def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: set = None) -> dict:
+def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: dict = None) -> dict:
     """
     Calculate aggregated sentiment scores for sectors and industries.
     Returns nested dict with metadata including top ranks and unusual volume flags.
+    unusual_tickers: dict of {ticker: total_spent}
     """
     if df.empty:
         return {}
 
     if unusual_tickers is None:
-        unusual_tickers = set()
+        unusual_tickers = {}
 
     hierarchy = defaultdict(lambda: defaultdict(lambda: {
         'tickers': [],
         'structures': [],
-        'ranks': []
+        'ranks': [],
+        'unusual_spent': []
     }))
 
     # Group data by sector and industry
     for _, row in df.iterrows():
         sector = row['sector']
         industry = row['industry']
-        has_unusual = row['symbol'] in unusual_tickers
+
+        # [FIX] Check for NaN/None and base 'has_unusual' on spend > 0
+        ticker_spent = unusual_tickers.get(row['symbol'], 0)
+        if ticker_spent is None or pd.isna(ticker_spent):
+            ticker_spent = 0
+
+        has_unusual = ticker_spent > 0
 
         hierarchy[sector][industry]['tickers'].append({
             'symbol': row['symbol'],
             'structure': row['structure'],
             'rank': row['rank'],
             'expiration_date': row['expiration_date'],
-            'has_unusual': has_unusual
+            'has_unusual': has_unusual,
+            'unusual_spent': ticker_spent
         })
         hierarchy[sector][industry]['structures'].append(row['structure'])
         hierarchy[sector][industry]['ranks'].append(row['rank'])
+        if has_unusual:
+            hierarchy[sector][industry]['unusual_spent'].append(ticker_spent)
 
     # Calculate sentiment for each industry
     result = {}
@@ -214,12 +244,12 @@ def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: set = None) ->
         result[sector] = {}
         sector_structures = []
         sector_ranks = []
-        sector_has_top100 = False
-        sector_has_unusual = False
+        sector_unusual_spent = []
 
         for industry, data in industries.items():
             structures = data['structures']
             ranks = data['ranks']
+            unusual_spent = data['unusual_spent']
 
             # Calculate industry sentiment
             bullish_count = structures.count('BULLISH')
@@ -238,7 +268,8 @@ def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: set = None) ->
             avg_rank = sum(ranks) / len(ranks) if ranks else 999
             min_rank = min(ranks) if ranks else 999
             has_top100 = any(r <= 100 for r in ranks)
-            has_unusual = any(t['has_unusual'] for t in data['tickers'])
+            total_unusual_spent = sum(unusual_spent) if unusual_spent else 0
+            has_unusual = total_unusual_spent > 0
 
             result[sector][industry] = {
                 'tickers': data['tickers'],
@@ -249,15 +280,14 @@ def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: set = None) ->
                 'bearish_count': bearish_count,
                 'total_count': total,
                 'has_top100': has_top100,
-                'has_unusual': has_unusual
+                'has_unusual': has_unusual,
+                'unusual_spent': total_unusual_spent
             }
 
             sector_structures.extend(structures)
             sector_ranks.extend(ranks)
-            if has_top100:
-                sector_has_top100 = True
-            if has_unusual:
-                sector_has_unusual = True
+            if unusual_spent:
+                sector_unusual_spent.extend(unusual_spent)
 
         # Calculate sector sentiment
         bullish_count = sector_structures.count('BULLISH')
@@ -275,6 +305,8 @@ def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: set = None) ->
 
         sector_avg_rank = sum(sector_ranks) / len(sector_ranks) if sector_ranks else 999
         sector_min_rank = min(sector_ranks) if sector_ranks else 999
+        sector_total_unusual_spent = sum(sector_unusual_spent) if sector_unusual_spent else 0
+        sector_has_unusual = sector_total_unusual_spent > 0
 
         result[sector]['_meta'] = {
             'sentiment': sector_sentiment,
@@ -283,40 +315,50 @@ def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: set = None) ->
             'bullish_count': bullish_count,
             'bearish_count': bearish_count,
             'total_count': total,
-            'has_top100': sector_has_top100,
-            'has_unusual': sector_has_unusual
+            'has_top100': any(r <= 100 for r in sector_ranks),
+            'has_unusual': sector_has_unusual,
+            'unusual_spent': sector_total_unusual_spent
         }
 
     return result
 
 
-import colorsys
+#
+def get_unusual_intensity(total_spent: float) -> str:
+    """
+    Ultra-tight scale for true outliers.
+    Uses money bag tiers only for extreme activity.
+    Everything else stays visually calm.
+    """
+    if not total_spent or pd.isna(total_spent) or total_spent <= 0:
+        return ""
+
+    # 💎 True anomaly zone – should be <0.5% of all data
+    if total_spent >= 1_000_000_000:    # $1B+
+        return "💰💰💰"       # monumental outlier
+    elif total_spent >= 250_000_000:    # $250M+
+        return "💰💰"          # extreme flow
+    elif total_spent >= 50_000_000:     # $50M+
+        return "💰"            # major but not historic
+
+    # below $50M → intentionally no symbol (calm baseline)
+    return ""
+
 
 def get_rank_color(rank: int) -> str:
-    """Color ramp that glows more the stronger the rank."""
-    # Clamp rank to avoid division issues
-    rank = max(1, min(rank, 150))
-
+    """Return color based on rank tier."""
     if rank <= 20:
-        # Map rank 1 → 0.0 and rank 20 → 1.0
-        t = (rank - 1) / 19
-
-        # Hue from bright cyan (0.48) to cool steel-blue (0.63)
-        h = 0.48 + (0.63 - 0.48) * t
-        # Saturation *increases* as rank improves (stronger color)
-        s = 1.0 - 0.4 * t
-        # Value (brightness) also increases slightly near the top
-        v = 0.7 + (1.0 - 0.7) * (1 - t)**1.2
-
-        r, g, b = colorsys.hsv_to_rgb(h, s, v)
-        return "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
-
+        return "#2be0b6"
+    elif rank <= 40:
+        return "#2aa1d4"
+    elif rank <= 60:
+        return "#55579e"
+    elif rank <= 80:
+        return "#55689e"
     elif rank <= 100:
-        # Fade softly into desaturated gray-blues
-        gray = 150 + int((rank - 20) / 80 * 70)
-        return "#{0:02x}{0:02x}{0:02x}".format(gray)
+        return "#7b8296"
     else:
-        return "#c5c5c5"
+        return "#888"  # Gray for ranks > 100
 
 
 def get_sentiment_color(sentiment: str) -> str:
@@ -334,18 +376,20 @@ def create_ticker_row(ticker_data: dict, is_last: bool = False) -> html.Div:
     sentiment_color = get_sentiment_color(ticker_data['structure'])
     rank = ticker_data['rank']
     has_unusual = ticker_data.get('has_unusual', False)
+    unusual_spent = ticker_data.get('unusual_spent', 0)
 
     # Get rank color and border
     rank_color = get_rank_color(rank)
     border_style = f"2px solid {rank_color}" if rank <= 100 else "none"
 
-    # Unusual indicator
+    # Unusual indicator with intensity
     unusual_badge = None
     if has_unusual:
-        unusual_badge = html.Span("🔥", style={
+        unusual_money_flow = get_unusual_intensity(unusual_spent)
+        unusual_badge = html.Span(unusual_money_flow, style={
             'fontSize': '12px',
             'marginLeft': '5px'
-        }, title='Unusual Volume')
+        }, title=f'Unusual Volume: ${unusual_spent:,.0f}')
 
     return html.Div([
         html.Div([
@@ -391,6 +435,7 @@ def create_industry_section(industry_name: str, industry_data: dict, sector_name
     min_rank = industry_data['min_rank']
     has_top100 = industry_data['has_top100']
     has_unusual = industry_data['has_unusual']
+    unusual_spent = industry_data.get('unusual_spent', 0)
 
     industry_id = f"{sector_name}_{industry_name}".replace(' ', '_').replace('&', 'and')
 
@@ -408,10 +453,11 @@ def create_industry_section(industry_name: str, industry_data: dict, sector_name
             'marginRight': '6px'
         }))
     if has_unusual:
-        indicators.append(html.Span("🔥", style={
+        unusual_money_flow = get_unusual_intensity(unusual_spent)
+        indicators.append(html.Span(unusual_money_flow, style={
             'fontSize': '11px',
             'marginRight': '4px'
-        }, title='Contains unusual volume'))
+        }, title=f'Unusual Volume: ${unusual_spent:,.0f}'))
 
     ticker_rows = [
         create_ticker_row(ticker, i == len(industry_data['tickers']) - 1)
@@ -474,6 +520,7 @@ def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
     min_rank = meta.get('min_rank', 999)
     has_top100 = meta.get('has_top100', False)
     has_unusual = meta.get('has_unusual', False)
+    unusual_spent = meta.get('unusual_spent', 0)
 
     sector_id = sector_name.replace(' ', '_').replace('&', 'and')
 
@@ -491,10 +538,11 @@ def create_sector_section(sector_name: str, sector_data: dict) -> html.Div:
             'marginRight': '8px'
         }))
     if has_unusual:
-        indicators.append(html.Span("🔥", style={
+        unusual_money_flow = get_unusual_intensity(unusual_spent)
+        indicators.append(html.Span(unusual_money_flow, style={
             'fontSize': '12px',
             'marginRight': '6px'
-        }, title='Contains unusual volume'))
+        }, title=f'Unusual Volume: ${unusual_spent:,.0f}'))
 
     # Sort industries by avg_rank
     industries = [(k, v) for k, v in sector_data.items() if k != '_meta']
@@ -559,22 +607,16 @@ layout = html.Div([
         'fontSize': '18px'
     }),
 
-    html.P([
-        "Hierarchical view by sector, industry, and ticker. ",
-        html.Span("★", style={'color': '#FFD700'}),
-        " = Top 100 rank • ",
-        html.Span("🔥", style={'fontSize': '11px'}),
-        " = Unusual volume"
-    ], style={
+    # [NEW] Sector View Report - Replaces the old static html.P
+    html.Div(id='sector-view-report', style={
         'fontSize': '11px',
-        'fontStyle': 'italic',
         'marginBottom': '12px',
         'color': ThemeColors.TEXT_PRIMARY,
-        'textAlign': 'center',
-        'padding': '5px 10px',
+        'padding': '8px 12px',
         'backgroundColor': 'rgba(52, 152, 219, 0.1)',
         'borderRadius': '4px',
-        'border': '1px solid rgba(52, 152, 219, 0.2)'
+        'border': '1px solid rgba(52, 152, 219, 0.2)',
+        'minHeight': '70px' # Added to prevent layout shifts
     }),
 
     html.Div([
@@ -691,6 +733,81 @@ def populate_unusual_months(search_value):
     return get_unusual_months()
 
 
+# [NEW] This callback generates the dynamic report
+@dash.callback(
+    Output('sector-view-report', 'children'),
+    Input('unusual-month-dropdown', 'value')
+)
+def update_sector_view_report(selected_month: str):
+    """
+    Generates a dynamic summary report based on unusual volume
+    for the selected month.
+    """
+    # 1. Get the unusual volume data
+    df_uv = load_unusual_volume_data()  # This is (ticker, month, total_spent)
+    if df_uv.empty:
+        return html.P("No unusual volume data available.", style={'margin': '0'})
+
+    # 2. Determine month label and filter data
+    month_label = "all available months"
+    if selected_month:
+        df_uv = df_uv[df_uv['month'] == selected_month]
+        month_label = f"'{format_month_display(selected_month)}'"
+
+    # 3. Aggregate for the report
+    # We must re-aggregate in case 'All Months' is selected
+    df_report = (
+        df_uv.groupby('ticker')
+        .agg({'total_spent': 'sum'})
+        .reset_index()
+        .sort_values('total_spent', ascending=False)
+    )
+
+    # Filter out any non-positive spend
+    df_report = df_report[df_report['total_spent'] > 0]
+
+    if df_report.empty:
+        return html.P(
+            f"No unusual volume found for {month_label}.",
+            style={'margin': '0', 'fontStyle': 'italic'}
+        )
+
+    # 4. Build the report components
+    total_tickers = len(df_report)
+    total_spend_all = df_report['total_spent'].sum()
+
+    # Get top 3 tickers
+    top_tickers = df_report.head(3)
+    top_ticker_spans = []
+    for i, row in top_tickers.iterrows():
+        top_ticker_spans.append(
+            html.Span([
+                html.Span(f"{row['ticker']}", style={'fontWeight': 'bold'}),
+                f" (${row['total_spent']:,.0f})"
+            ])
+        )
+        # Add separator
+        if i < len(top_tickers) - 1:
+            top_ticker_spans.append(html.Span(" • ", style={'color': '#888'}))
+
+    # 5. Return the report
+    return html.Div([
+        html.H4(f"Sector View Report ({month_label.title()})", style={
+            'margin': '0 0 6px 0',
+            'fontSize': '13px',
+            'color': 'white'
+        }),
+        html.P(f"Found {total_tickers} tickers with ${total_spend_all:,.0f} in total unusual volume.", style={
+            'margin': '0 0 5px 0',
+            'fontStyle': 'italic'
+        }),
+        html.Div([
+            html.Span("Top Activity: ", style={'fontWeight': 'bold'}),
+            *top_ticker_spans
+        ], style={'margin': '0'})
+    ])
+
+
 @dash.callback(
     Output('sector-hierarchy', 'children'),
     [Input('sector-search', 'value'),
@@ -707,13 +824,16 @@ def update_hierarchy(search_term: str, unusual_month: str):
             'color': '#888'
         })
 
-    # Get unusual tickers for selected month
-    unusual_tickers = set()
+    # Get unusual tickers for selected month (dict of ticker: total_spent)
+    # This now uses the fixed get_unusual_tickers function
+    unusual_tickers = {}
     if unusual_month:
         unusual_tickers = get_unusual_tickers(unusual_month)
         logger.info(f"Update hierarchy: {len(unusual_tickers)} unusual tickers for {unusual_month}")
     else:
-        logger.info("Update hierarchy: No unusual month selected")
+        # [FIX] We still need to call this to get the "All Months" aggregation
+        unusual_tickers = get_unusual_tickers(None)
+        logger.info(f"Update hierarchy: {len(unusual_tickers)} unusual tickers for All Months")
 
     # Filter by search term
     if search_term:
@@ -732,6 +852,7 @@ def update_hierarchy(search_term: str, unusual_month: str):
         })
 
     # Calculate sentiment scores with unusual volume data
+    # This now uses the fixed calculate_sentiment_scores logic
     hierarchy = calculate_sentiment_scores(df, unusual_tickers)
 
     # Sort sectors by avg_rank
