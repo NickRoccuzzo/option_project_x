@@ -313,19 +313,26 @@ def get_unusual_intensity(total_spent: float) -> str:
 
 
 def get_rank_color(rank: int) -> str:
-    """Return color based on rank tier."""
-    if rank <= 20:
-        return "#2be0b6"
-    elif rank <= 40:
-        return "#2aa1d4"
-    elif rank <= 60:
-        return "#55579e"
-    elif rank <= 80:
-        return "#55689e"
-    elif rank <= 100:
-        return "#7b8296"
+    """
+    Teal gradient where top 25 are emphasized.
+    Top 5 glow brightly, 6–15 slightly dimmer,
+    16–25 calm teal, 26–100 muted gray-green.
+    """
+    if rank <= 5:
+        return "#13aaf0"  # elite glow teal
+    elif rank <= 15:
+        return "#8cceed"  # bright teal (your accent)
+    elif rank <= 25:
+        return "#b8c7cf"  # calmer teal
     else:
-        return "#888"
+        # Gradually fade to neutral gray-green
+        fade = min(rank, 100) / 100
+        base_r, base_g, base_b = (43, 224, 182)
+        dull_r, dull_g, dull_b = (80, 90, 90)
+        r = int(dull_r + (base_r - dull_r) * (1 - fade))
+        g = int(dull_g + (base_g - dull_g) * (1 - fade))
+        b = int(dull_b + (base_b - dull_b) * (1 - fade))
+        return f"rgb({r},{g},{b})"
 
 
 def get_sentiment_color(sentiment: str) -> str:
