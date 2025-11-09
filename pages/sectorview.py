@@ -324,6 +324,9 @@ def calculate_sentiment_scores(df: pd.DataFrame, unusual_tickers: dict = None) -
 
 
 #
+# ======================================================
+# 🔥 Ultra-tight Money-Bag Outlier Logic
+# ======================================================
 def get_unusual_intensity(total_spent: float) -> str:
     """
     Ultra-tight scale for true outliers.
@@ -335,14 +338,57 @@ def get_unusual_intensity(total_spent: float) -> str:
 
     # 💎 True anomaly zone – should be <0.5% of all data
     if total_spent >= 1_000_000_000:    # $1B+
-        return "💰💰💰"       # monumental outlier
+        return "💰💰💰"
     elif total_spent >= 250_000_000:    # $250M+
-        return "💰💰"          # extreme flow
+        return "💰💰"
     elif total_spent >= 50_000_000:     # $50M+
-        return "💰"            # major but not historic
+        return "💰"
 
     # below $50M → intentionally no symbol (calm baseline)
     return ""
+
+
+# ======================================================
+# 🧭 Recursive Search Logic (Tkinter-Style)
+# ======================================================
+def filter_sector_data(data, query):
+    """
+    Filter sectors, industries, and tickers recursively by query text.
+    Works with either string or dict-style ticker entries.
+    """
+    if not query:
+        return data
+
+    query = query.lower()
+    filtered = {}
+
+    for sector_name, industries in data.items():
+        sector_match = query in sector_name.lower()
+        new_industries = {}
+
+        for industry_name, tickers in industries.items():
+            industry_match = query in industry_name.lower()
+            matching_tickers = []
+
+            for t in tickers:
+                if isinstance(t, dict):
+                    symbol = t.get("symbol", "").lower()
+                    fullname = t.get("full_name", "").lower()
+                    if query in symbol or query in fullname:
+                        matching_tickers.append(t)
+                elif isinstance(t, str):
+                    if query in t.lower():
+                        matching_tickers.append(t)
+
+            # Keep industry if match found or child matches
+            if industry_match or matching_tickers:
+                new_industries[industry_name] = matching_tickers or tickers
+
+        # Keep sector if it or its children match
+        if sector_match or new_industries:
+            filtered[sector_name] = new_industries or industries
+
+    return filtered
 
 
 def get_rank_color(rank: int) -> str:
@@ -733,7 +779,9 @@ def populate_unusual_months(search_value):
     return get_unusual_months()
 
 
-# [NEW] This callback generates the dynamic report
+# ======================================================
+# 📊 Beautiful, Clean Sector View Report
+# ======================================================
 @dash.callback(
     Output('sector-view-report', 'children'),
     Input('unusual-month-dropdown', 'value')
@@ -741,21 +789,21 @@ def populate_unusual_months(search_value):
 def update_sector_view_report(selected_month: str):
     """
     Generates a dynamic summary report based on unusual volume
-    for the selected month.
+    for the selected month, with percentile-based highlighting
+    and a minimalist, elegant layout.
     """
-    # 1. Get the unusual volume data
-    df_uv = load_unusual_volume_data()  # This is (ticker, month, total_spent)
+    # 1. Load unusual volume data
+    df_uv = load_unusual_volume_data()
     if df_uv.empty:
         return html.P("No unusual volume data available.", style={'margin': '0'})
 
-    # 2. Determine month label and filter data
-    month_label = "all available months"
+    # 2. Filter by month (or include all)
+    month_label = "All Months"
     if selected_month:
         df_uv = df_uv[df_uv['month'] == selected_month]
-        month_label = f"'{format_month_display(selected_month)}'"
+        month_label = format_month_display(selected_month)
 
-    # 3. Aggregate for the report
-    # We must re-aggregate in case 'All Months' is selected
+    # 3. Aggregate
     df_report = (
         df_uv.groupby('ticker')
         .agg({'total_spent': 'sum'})
@@ -763,48 +811,75 @@ def update_sector_view_report(selected_month: str):
         .sort_values('total_spent', ascending=False)
     )
 
-    # Filter out any non-positive spend
     df_report = df_report[df_report['total_spent'] > 0]
-
     if df_report.empty:
         return html.P(
             f"No unusual volume found for {month_label}.",
             style={'margin': '0', 'fontStyle': 'italic'}
         )
 
-    # 4. Build the report components
+    # 4. Apply emoji logic
+    df_report['fire'] = df_report['total_spent'].apply(get_unusual_intensity)
+
+    # 5. Build summary stats
     total_tickers = len(df_report)
     total_spend_all = df_report['total_spent'].sum()
-
-    # Get top 3 tickers
     top_tickers = df_report.head(3)
+
+    # 6. Top ticker spans
     top_ticker_spans = []
     for i, row in top_tickers.iterrows():
         top_ticker_spans.append(
             html.Span([
-                html.Span(f"{row['ticker']}", style={'fontWeight': 'bold'}),
-                f" (${row['total_spent']:,.0f})"
+                html.Span(f"{row['ticker']}", style={'fontWeight': 'bold', 'color': '#f1f5f9'}),
+                f" (${row['total_spent']:,.0f}) ",
+                html.Span(row['fire'], style={'fontSize': '13px'})
             ])
         )
-        # Add separator
         if i < len(top_tickers) - 1:
-            top_ticker_spans.append(html.Span(" • ", style={'color': '#888'}))
+            top_ticker_spans.append(html.Span(" • ", style={'color': '#64748b'}))
 
-    # 5. Return the report
+    # 7. Return polished layout
     return html.Div([
-        html.H4(f"Sector View Report ({month_label.title()})", style={
-            'margin': '0 0 6px 0',
-            'fontSize': '13px',
-            'color': 'white'
-        }),
-        html.P(f"Found {total_tickers} tickers with ${total_spend_all:,.0f} in total unusual volume.", style={
-            'margin': '0 0 5px 0',
-            'fontStyle': 'italic'
-        }),
         html.Div([
-            html.Span("Top Activity: ", style={'fontWeight': 'bold'}),
-            *top_ticker_spans
-        ], style={'margin': '0'})
+            html.H4("📊 Sector View Report", style={
+                "fontSize": "16px",
+                "fontWeight": "600",
+                "color": "#e2e8f0",
+                "marginBottom": "4px"
+            }),
+            html.P(f"Month: {month_label}", style={
+                "fontSize": "12px",
+                "color": "#94a3b8",
+                "marginTop": "0px",
+                "marginBottom": "10px"
+            }),
+            html.Div([
+                html.Span(f"Total Tickers: {total_tickers}", style={"marginRight": "20px"}),
+                html.Span(f"Total Volume: ${total_spend_all:,.0f}", style={"marginRight": "20px"}),
+            ], style={
+                "fontSize": "13px",
+                "color": "#cbd5e1",
+                "marginBottom": "8px"
+            }),
+            html.Div([
+                html.Span("Top Movers: ", style={"fontWeight": "600", "color": "#f1f5f9"}),
+                *top_ticker_spans
+            ], style={
+                "fontSize": "13px",
+                "color": "#e2e8f0"
+            }),
+            html.Hr(style={
+                "borderColor": "#334155",
+                "margin": "10px 0 6px 0"
+            })
+        ], style={
+            "backgroundColor": "#1e293b",
+            "padding": "12px 18px",
+            "borderRadius": "10px",
+            "boxShadow": "0 1px 2px rgba(0,0,0,0.35)",
+            "marginBottom": "10px"
+        })
     ])
 
 
