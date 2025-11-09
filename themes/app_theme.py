@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 @dataclass(frozen=True)
 class ThemeColors:
 
-    FONT_FAMILY: str = "Arial, sans-serif"
+    FONT_FAMILY = "'Consolas', 'Courier New', monospace"
     ACCENT = "#223538"
     TEXT_PRIMARY: str = "#e8ebe8"
     TEXT_ON_DARK: str = "#ffffff"
@@ -21,7 +21,7 @@ class ThemeColors:
     EXPIRATION_DATES_FONT_SIZE: int = 13
 
     # Y-AXIS2 OPEN-INTEREST Fonts & Size (OI)
-    TITLE_FONT_FAMILY: str = "Times New Roman, serif"
+    TITLE_FONT_FAMILY: str = "'Consolas', 'Courier New', monospace"
     TITLE_FONT_SIZE: int = 22
 
     # OPEN-INTEREST Bar Graphs (OI)

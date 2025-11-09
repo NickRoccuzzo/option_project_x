@@ -47,12 +47,6 @@ app.layout = html.Div([
         }
     ),
 
-    # Navigation directions
-    html.P(
-        "Select Page or Use [Shift + ←/→] to switch",
-        style={"marginTop": 0, "marginRight": 0, "marginBottom": "9px", "marginLeft": "20px", "fontSize": "10px"}
-    ),
-
     # Navigation bar (populated by callback)
     html.Nav(
         id="page-nav",
