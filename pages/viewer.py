@@ -57,7 +57,7 @@ def layout():
     return html.Div([
         # Instructions
         html.P(
-            "Enter ticker in the search bar below // Check 'Live Query' for to pull current data",
+            "Enter ticker in the search bar below",
             style={
                 "fontSize": "10px",
                 "fontStyle": "italic",
