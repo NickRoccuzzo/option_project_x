@@ -33,8 +33,17 @@ class ThemeColors:
     MARKER_CALL_SYMBOL: str = "square"
     MARKER_PUT_SYMBOL: str = "square"
     # SIZE:
+    # Primary (largest OI)
     SIZE_FLOOR: int = 5
     SIZE_PEAK: int = 600
+
+    # Secondary (2nd largest OI) - ~30% of primary OI
+    SIZE_FLOOR_2ND: int = 3
+    SIZE_PEAK_2ND: int = 180
+
+    # Tertiary (3rd largest OI) - ~17% of primary OI
+    SIZE_FLOOR_3RD: int = 2
+    SIZE_PEAK_3RD: int = 100
     # COLOR
     CALL_MARKER_TRANSPARENT: str = "rgba(38, 233, 40, 0.2)"
     PUT_MARKER_TRANSPARENT: str = "rgba(255, 0, 0, 0.2)"

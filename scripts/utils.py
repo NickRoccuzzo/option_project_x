@@ -272,7 +272,35 @@ def make_option_chain_figure(
     call_sizes = ThemeColors.SIZE_FLOOR + call_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
     put_sizes = ThemeColors.SIZE_FLOOR + put_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
 
-    # Build traces
+    # Normalize for SECONDARY marker sizing (2nd largest OI)
+    all_oi_2nd = np.concatenate([df['call_OI_OI_2nd'], df['put_OI_OI_2nd']])
+    if all_oi_2nd.size and all_oi_2nd.max() > 0:
+        mi2, ma2 = all_oi_2nd.min(), all_oi_2nd.max()
+        norm2 = np.ones_like(all_oi_2nd) if ma2 == mi2 else (all_oi_2nd - mi2) / (ma2 - mi2)
+        half = len(df)
+        call_norm_2nd, put_norm_2nd = norm2[:half], norm2[half:]
+    else:
+        call_norm_2nd = put_norm_2nd = np.zeros(len(df))
+
+    call_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + call_norm_2nd * (
+                ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
+    put_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + put_norm_2nd * (ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
+
+    # Normalize for TERTIARY marker sizing (3rd largest OI)
+    all_oi_3rd = np.concatenate([df['call_OI_OI_3rd'], df['put_OI_OI_3rd']])
+    if all_oi_3rd.size and all_oi_3rd.max() > 0:
+        mi3, ma3 = all_oi_3rd.min(), all_oi_3rd.max()
+        norm3 = np.ones_like(all_oi_3rd) if ma3 == mi3 else (all_oi_3rd - mi3) / (ma3 - mi3)
+        half = len(df)
+        call_norm_3rd, put_norm_3rd = norm3[:half], norm3[half:]
+    else:
+        call_norm_3rd = put_norm_3rd = np.zeros(len(df))
+
+    call_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + call_norm_3rd * (
+                ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
+    put_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + put_norm_3rd * (ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
+
+    # Build traces with PRIMARY markers
     fig = go.Figure([
         go.Scatter(
             x=idx, y=df['call_strike_OI'], mode='markers+lines', name='Call Strike',
@@ -310,13 +338,20 @@ def make_option_chain_figure(
         )
     ])
 
-    # Add 2nd and 3rd largest OI lines (semi-transparent, no markers)
+    # Add 2nd largest OI with SMALLER MARKERS + lines
     fig.add_trace(
         go.Scatter(
             x=idx, y=df['call_strike_OI_2nd'],
-            mode='lines',
+            mode='markers+lines',
             name='Call Strike (2nd)',
             line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.2, dash='dot'),
+            marker=dict(
+                size=call_sizes_2nd,
+                symbol=ThemeColors.MARKER_CALL_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.CALL_MARKER_TRANSPARENT,
+                line=dict(width=1.5, color=ThemeColors.LINE_CALL_COLOR)
+            ),
             opacity=0.5,
             hovertemplate='2nd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_2nd'].astype(str) + '<extra></extra>'
         )
@@ -324,9 +359,16 @@ def make_option_chain_figure(
     fig.add_trace(
         go.Scatter(
             x=idx, y=df['call_strike_OI_3rd'],
-            mode='lines',
+            mode='markers+lines',
             name='Call Strike (3rd)',
             line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.0, dash='dash'),
+            marker=dict(
+                size=call_sizes_3rd,
+                symbol=ThemeColors.MARKER_CALL_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.CALL_MARKER_TRANSPARENT,
+                line=dict(width=1.0, color=ThemeColors.LINE_CALL_COLOR)
+            ),
             opacity=0.3,
             hovertemplate='3rd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_3rd'].astype(str) + '<extra></extra>'
         )
@@ -334,9 +376,16 @@ def make_option_chain_figure(
     fig.add_trace(
         go.Scatter(
             x=idx, y=df['put_strike_OI_2nd'],
-            mode='lines',
+            mode='markers+lines',
             name='Put Strike (2nd)',
             line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.2, dash='dot'),
+            marker=dict(
+                size=put_sizes_2nd,
+                symbol=ThemeColors.MARKER_PUT_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.PUT_MARKER_TRANSPARENT,
+                line=dict(width=1.5, color=ThemeColors.LINE_PUT_COLOR)
+            ),
             opacity=0.5,
             hovertemplate='2nd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_2nd'].astype(str) + '<extra></extra>'
         )
@@ -344,9 +393,16 @@ def make_option_chain_figure(
     fig.add_trace(
         go.Scatter(
             x=idx, y=df['put_strike_OI_3rd'],
-            mode='lines',
+            mode='markers+lines',
             name='Put Strike (3rd)',
             line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.0, dash='dash'),
+            marker=dict(
+                size=put_sizes_3rd,
+                symbol=ThemeColors.MARKER_PUT_SYMBOL,
+                sizemode='area',
+                color=ThemeColors.PUT_MARKER_TRANSPARENT,
+                line=dict(width=1.0, color=ThemeColors.LINE_PUT_COLOR)
+            ),
             opacity=0.3,
             hovertemplate='3rd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_3rd'].astype(str) + '<extra></extra>'
         )
