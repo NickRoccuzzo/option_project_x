@@ -235,6 +235,100 @@ def format_money_compact(value: float) -> str:
         return f"${int(value)}"
 
 
+def get_live_chain_summary(symbol: str) -> dict:
+    """
+    Calculate total volume and premium spent across all expirations from live data.
+    Returns dict with call_volume_total, put_volume_total, call_spent_total, put_spent_total, top_volume_contracts.
+    """
+    try:
+        ticker = yf.Ticker(symbol)
+        expirations = ticker.options
+
+        if not expirations:
+            return {
+                'call_volume_total': 0,
+                'put_volume_total': 0,
+                'call_spent_total': 0,
+                'put_spent_total': 0,
+                'top_volume_contracts': []
+            }
+    except Exception as e:
+        logger.error(f"Failed to fetch live summary for {symbol}: {e}")
+        return {
+            'call_volume_total': 0,
+            'put_volume_total': 0,
+            'call_spent_total': 0,
+            'put_spent_total': 0,
+            'top_volume_contracts': []
+        }
+
+    call_volume_total = 0
+    put_volume_total = 0
+    call_spent_total = 0
+    put_spent_total = 0
+    all_contracts = []
+
+    for exp in expirations:
+        try:
+            chain = ticker.option_chain(exp)
+            if chain is None or chain.calls is None or chain.puts is None:
+                continue
+
+            calls = chain.calls.copy()
+            puts = chain.puts.copy()
+
+            # Fill NaN values
+            calls[['volume', 'lastPrice', 'strike']] = calls[['volume', 'lastPrice', 'strike']].fillna(0)
+            puts[['volume', 'lastPrice', 'strike']] = puts[['volume', 'lastPrice', 'strike']].fillna(0)
+
+            # Sum volumes
+            call_volume_total += int(calls['volume'].sum())
+            put_volume_total += int(puts['volume'].sum())
+
+            # Calculate total spent (volume * lastPrice * 100 per contract)
+            calls['spent'] = calls['volume'] * calls['lastPrice'] * 100
+            puts['spent'] = puts['volume'] * puts['lastPrice'] * 100
+
+            call_spent_total += int(calls['spent'].sum())
+            put_spent_total += int(puts['spent'].sum())
+
+            # Collect all contracts for top volume tracking
+            for _, row in calls.iterrows():
+                if row['volume'] > 0:
+                    all_contracts.append({
+                        'expiration': exp,
+                        'side': 'CALL',
+                        'strike': float(row['strike']),
+                        'volume': int(row['volume']),
+                        'spent': int(row['spent'])
+                    })
+
+            for _, row in puts.iterrows():
+                if row['volume'] > 0:
+                    all_contracts.append({
+                        'expiration': exp,
+                        'side': 'PUT',
+                        'strike': float(row['strike']),
+                        'volume': int(row['volume']),
+                        'spent': int(row['spent'])
+                    })
+
+        except Exception as e:
+            logger.warning(f"Error processing {exp} for summary: {e}")
+            continue
+
+    # Get top 3 by volume
+    all_contracts.sort(key=lambda x: x['volume'], reverse=True)
+    top_3 = all_contracts[:3]
+
+    return {
+        'call_volume_total': call_volume_total,
+        'put_volume_total': put_volume_total,
+        'call_spent_total': call_spent_total,
+        'put_spent_total': put_spent_total,
+        'top_volume_contracts': top_3
+    }
+
 def make_live_option_chain_figure(
         symbol: str,
         show_unusual: bool = False
@@ -553,6 +647,45 @@ def make_live_option_chain_figure(
 
     current_title = (fig.layout.title.to_plotly_json() if fig.layout.title else {})
     fig.update_layout(title={**current_title, "text": title_html})
+
+    # Add summary info box in upper right corner
+    summary = get_live_chain_summary(symbol)
+
+    call_vol_fmt = format_volume_compact(summary['call_volume_total'])
+    put_vol_fmt = format_volume_compact(summary['put_volume_total'])
+    call_spent_fmt = format_money_compact(summary['call_spent_total'])
+    put_spent_fmt = format_money_compact(summary['put_spent_total'])
+
+    info_box_text = (
+        f"<b>Chain Summary</b><br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>Call</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>Put</span> Volume<br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>{call_vol_fmt}</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>{put_vol_fmt}</span><br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>Call</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>Put</span> Premium<br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>{call_spent_fmt}</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>{put_spent_fmt}</span>"
+    )
+
+    fig.add_annotation(
+        text=info_box_text,
+        xref="paper", yref="paper",
+        x=0.98, y=0.98,
+        xanchor="right", yanchor="top",
+        showarrow=False,
+        bgcolor=ThemeColors.ANNOTATION_BG,
+        bordercolor="#666",
+        borderwidth=2,
+        borderpad=8,
+        font=dict(
+            size=10,
+            color=ThemeColors.TEXT_ON_DARK,
+            family=ThemeColors.FONT_FAMILY
+        ),
+        align="left",
+        opacity=0.92
+    )
 
     finalize_fig(fig)
     return fig, None, "live"

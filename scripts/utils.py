@@ -216,6 +216,102 @@ def get_last_price_and_change(symbol: str):
     return last, prev, change_abs, change_pct
 
 
+def get_option_chain_summary(symbol: str) -> dict:
+    """
+    Calculate total volume and premium spent across all expirations for a ticker.
+    Returns dict with call_volume_total, put_volume_total, call_spent_total, put_spent_total.
+    """
+    # We need to query yfinance directly to get lastPrice for all contracts
+    # since the DB doesn't store individual contract premiums
+    try:
+        ticker = yf.Ticker(symbol)
+        expirations = ticker.options
+
+        if not expirations:
+            return {
+                'call_volume_total': 0,
+                'put_volume_total': 0,
+                'call_spent_total': 0,
+                'put_spent_total': 0,
+                'top_volume_contracts': []
+            }
+    except Exception:
+        return {
+            'call_volume_total': 0,
+            'put_volume_total': 0,
+            'call_spent_total': 0,
+            'put_spent_total': 0,
+            'top_volume_contracts': []
+        }
+
+    call_volume_total = 0
+    put_volume_total = 0
+    call_spent_total = 0
+    put_spent_total = 0
+    all_contracts = []  # For finding top 3 by volume
+
+    for exp in expirations:
+        try:
+            chain = ticker.option_chain(exp)
+            if chain is None or chain.calls is None or chain.puts is None:
+                continue
+
+            calls = chain.calls.copy()
+            puts = chain.puts.copy()
+
+            # Fill NaN values
+            calls[['volume', 'lastPrice', 'strike']] = calls[['volume', 'lastPrice', 'strike']].fillna(0)
+            puts[['volume', 'lastPrice', 'strike']] = puts[['volume', 'lastPrice', 'strike']].fillna(0)
+
+            # Sum volumes
+            call_volume_total += int(calls['volume'].sum())
+            put_volume_total += int(puts['volume'].sum())
+
+            # Calculate total spent (volume * lastPrice * 100 per contract)
+            calls['spent'] = calls['volume'] * calls['lastPrice'] * 100
+            puts['spent'] = puts['volume'] * puts['lastPrice'] * 100
+
+            call_spent_total += int(calls['spent'].sum())
+            put_spent_total += int(puts['spent'].sum())
+
+            # Collect all contracts for top volume tracking
+            for _, row in calls.iterrows():
+                if row['volume'] > 0:
+                    all_contracts.append({
+                        'expiration': exp,
+                        'side': 'CALL',
+                        'strike': float(row['strike']),
+                        'volume': int(row['volume']),
+                        'spent': int(row['spent'])
+                    })
+
+            for _, row in puts.iterrows():
+                if row['volume'] > 0:
+                    all_contracts.append({
+                        'expiration': exp,
+                        'side': 'PUT',
+                        'strike': float(row['strike']),
+                        'volume': int(row['volume']),
+                        'spent': int(row['spent'])
+                    })
+
+        except Exception as e:
+            logger.warning(f"Error processing {exp} for summary: {e}")
+            continue
+
+    # Get top 3 by volume
+    all_contracts.sort(key=lambda x: x['volume'], reverse=True)
+    top_3 = all_contracts[:3]
+
+    return {
+        'call_volume_total': call_volume_total,
+        'put_volume_total': put_volume_total,
+        'call_spent_total': call_spent_total,
+        'put_spent_total': put_spent_total,
+        'top_volume_contracts': top_3
+    }
+
+
 # ─── make_option_chain_figure (structure-colored highlight) ───────────────────
 def make_option_chain_figure(
         symbol: str,
@@ -556,6 +652,91 @@ def make_option_chain_figure(
 
     current_title = (fig.layout.title.to_plotly_json() if fig.layout.title else {})
     fig.update_layout(title={**current_title, "text": title_html})
+
+    # Add summary info box and top volume annotations
+    summary = get_option_chain_summary(symbol)
+
+    call_vol_fmt = format_volume_compact(summary['call_volume_total'])
+    put_vol_fmt = format_volume_compact(summary['put_volume_total'])
+    call_spent_fmt = format_money_compact(summary['call_spent_total'])
+    put_spent_fmt = format_money_compact(summary['put_spent_total'])
+
+    info_box_text = (
+        f"<b>Chain Summary</b><br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>Call</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>Put</span> Volume<br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>{call_vol_fmt}</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>{put_vol_fmt}</span><br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>Call</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>Put</span> Premium<br>"
+        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>{call_spent_fmt}</span> / "
+        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>{put_spent_fmt}</span>"
+    )
+
+    fig.add_annotation(
+        text=info_box_text,
+        xref="paper", yref="paper",
+        x=0.98, y=0.98,
+        xanchor="right", yanchor="top",
+        showarrow=False,
+        bgcolor=ThemeColors.ANNOTATION_BG,
+        bordercolor="#666",
+        borderwidth=2,
+        borderpad=8,
+        font=dict(
+            size=10,
+            color=ThemeColors.TEXT_ON_DARK,
+            family=ThemeColors.FONT_FAMILY
+        ),
+        align="left",
+        opacity=0.92
+    )
+
+    # Add top 3 volume contract annotations (small, compact)
+    pos_map = {lbl: i for i, lbl in enumerate(labels)}
+    for i, contract in enumerate(summary['top_volume_contracts']):
+        exp_key = contract['expiration']
+        if exp_key not in pos_map:
+            continue
+
+        pos = pos_map[exp_key]
+        strike = contract['strike']
+        side = contract['side']
+        volume = contract['volume']
+
+        is_call = side == 'CALL'
+        vol_fmt = format_volume_compact(volume)
+
+        # Compact annotation: "$135 CALL x36K"
+        annotation_text = f"${strike:.0f} {side} x{vol_fmt}"
+
+        # Position slightly offset from the strike line
+        # Calls slightly above, puts slightly below
+        ay = -25 if is_call else 25
+        border_color = ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
+
+        fig.add_annotation(
+            x=pos,
+            y=strike,
+            text=annotation_text,
+            showarrow=True,
+            arrowhead=1,
+            arrowsize=0.8,
+            arrowwidth=1.5,
+            ax=0,
+            ay=ay,
+            bgcolor=ThemeColors.ANNOTATION_BG,
+            bordercolor=border_color,
+            borderwidth=1.5,
+            borderpad=3,
+            font=dict(
+                size=8,
+                color=ThemeColors.TEXT_ON_DARK,
+                family=ThemeColors.FONT_FAMILY
+            ),
+            align="center",
+            opacity=0.85
+        )
 
     finalize_fig(fig)
     return fig
