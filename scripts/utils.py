@@ -2,6 +2,7 @@
 import sqlite3
 import json
 import re
+import logging
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -9,6 +10,9 @@ import plotly.graph_objects as go
 from option_project_x.themes.app_theme import ThemeColors, finalize_fig, build_option_chain_layout, BASE_LAYOUT
 from pathlib import Path
 from html import escape
+
+logger = logging.getLogger(__name__)
+
 
 # Path to your SQLite DB
 SQLITE_DB_PATH = 'options.db'
