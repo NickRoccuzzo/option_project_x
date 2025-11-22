@@ -648,44 +648,5 @@ def make_live_option_chain_figure(
     current_title = (fig.layout.title.to_plotly_json() if fig.layout.title else {})
     fig.update_layout(title={**current_title, "text": title_html})
 
-    # Add summary info box in upper right corner
-    summary = get_live_chain_summary(symbol)
-
-    call_vol_fmt = format_volume_compact(summary['call_volume_total'])
-    put_vol_fmt = format_volume_compact(summary['put_volume_total'])
-    call_spent_fmt = format_money_compact(summary['call_spent_total'])
-    put_spent_fmt = format_money_compact(summary['put_spent_total'])
-
-    info_box_text = (
-        f"<b>Chain Summary</b><br>"
-        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>Call</span> / "
-        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>Put</span> Volume<br>"
-        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>{call_vol_fmt}</span> / "
-        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>{put_vol_fmt}</span><br>"
-        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>Call</span> / "
-        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>Put</span> Premium<br>"
-        f"<span style='color:{ThemeColors.POSITIVE_COLOR}'>{call_spent_fmt}</span> / "
-        f"<span style='color:{ThemeColors.NEGATIVE_COLOR}'>{put_spent_fmt}</span>"
-    )
-
-    fig.add_annotation(
-        text=info_box_text,
-        xref="paper", yref="paper",
-        x=0.98, y=0.98,
-        xanchor="right", yanchor="top",
-        showarrow=False,
-        bgcolor=ThemeColors.ANNOTATION_BG,
-        bordercolor="#666",
-        borderwidth=2,
-        borderpad=8,
-        font=dict(
-            size=10,
-            color=ThemeColors.TEXT_ON_DARK,
-            family=ThemeColors.FONT_FAMILY
-        ),
-        align="left",
-        opacity=0.92
-    )
-
     finalize_fig(fig)
     return fig, None, "live"
