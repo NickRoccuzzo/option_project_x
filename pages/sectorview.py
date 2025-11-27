@@ -22,7 +22,7 @@ from option_project_x.scripts.utils import make_option_chain_figure, get_full_na
 logger = logging.getLogger(__name__)
 
 # Register page
-dash.register_page(__name__, path="/sector-view", name="Sector View")
+dash.register_page(__name__, path="/sector-view", name="Sectors")
 
 # Database path
 SQLITE_DB_PATH = Path("options.db")
