@@ -7,27 +7,28 @@ import sqlite3
 import time
 import numpy as np
 import pandas as pd
-########################################################################################################################
-                        # // INITIAL SETUP AND HELPER FUNCTIONS
 
-#// Option Chain Data Source -- yfinance:
+########################################################################################################################
+# // INITIAL SETUP AND HELPER FUNCTIONS
+
+# // Option Chain Data Source -- yfinance:
 import yfinance as yf
 
-#// 'Source of Truth' for tickers -- sectors/industries/tickers:
+# // 'Source of Truth' for tickers -- sectors/industries/tickers:
 TICKERS_FILE = 'tickers.json'
 
-#// SQLiteDB File (/local) -- option chain data is stored here:
+# // SQLiteDB File (/local) -- option chain data is stored here:
 SQLITE_DB_FILE = os.path.abspath("options.db")
 
-#// Logging config
+# // Logging config
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     handlers=[
         RotatingFileHandler(
             "option_ingest.log",
-            maxBytes=5 * 1024 * 1024,   #rotate
-            backupCount=0               #no backups, log gets deleted at 5MB
+            maxBytes=5 * 1024 * 1024,  # rotate
+            backupCount=0  # no backups, log gets deleted at 5MB
         ),
         logging.StreamHandler()
     ]
@@ -35,13 +36,15 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-#// Divide-against-zero-helper
+
+# // Divide-against-zero-helper
 def safe_divide(n: float, d: float) -> float:
     if n is None or d is None or d == 0 or np.isnan(n) or np.isnan(d):
         return 0.0
     return n / d
 
-#// gives ranks&labels to describe the volume > OI ratio of particular option contracts
+
+# // gives ranks&labels to describe the volume > OI ratio of particular option contracts
 def interpret_unusualness(r: float) -> str:
     # treat non-finite or non-positive as not unusual
     if r is None or not np.isfinite(r) or r <= 0:
@@ -66,15 +69,17 @@ def interpret_unusualness(r: float) -> str:
         return "40-60x"
     return "60x"
 
-#// used for 'unusual volume report' downstream, which is then used in the dash page 'unusual.py'
+
+# // used for 'unusual volume report' downstream, which is then used in the dash page 'unusual.py'
 UNUSUAL_THRESHOLDS = {"5-7x", "7-10x", "10-20x", "20-40x", "40-60x", "60x"}
 
-#// used for 'market structure report' downstream, which is then used in the dash page 'market_structure.py'
-OTM_THRESHOLD = 0.30   # -- ±30% OTM
+# // used for 'market structure report' downstream, which is then used in the dash page 'market_structure.py'
+OTM_THRESHOLD = 0.30  # -- ±30% OTM
+
 
 ########################################################################################################################
 
-                        # // MAIN INGEST
+# // MAIN INGEST
 def pull_option_chain(ticker, expiration_date):
     # building blocks for the call and put option chains
     try:
@@ -90,74 +95,104 @@ def pull_option_chain(ticker, expiration_date):
     calls, puts = option_chain.calls.copy(), option_chain.puts.copy()
 
     # quick sanitization
-    calls[['volume', 'openInterest']] = calls[['volume', 'openInterest']].fillna(0)
-    puts[['volume', 'openInterest']] = puts[['volume', 'openInterest']].fillna(0)
+    calls[['volume', 'openInterest', 'impliedVolatility']] = calls[
+        ['volume', 'openInterest', 'impliedVolatility']].fillna(0)
+    puts[['volume', 'openInterest', 'impliedVolatility']] = puts[
+        ['volume', 'openInterest', 'impliedVolatility']].fillna(0)
 
-                        # // OI‑Based Logic -->
     # // OI‑Based Logic -->
     call_OI = calls[calls.openInterest > 0]
     put_OI = puts[puts.openInterest > 0]
 
-    # calls - get top 3
+    # calls - get top 3 (NOW WITH IV)
     if not call_OI.empty:
         calls_sorted_by_OI = call_OI.sort_values('openInterest', ascending=False)
         call_contract_with_largest_OI = (
-        calls_sorted_by_OI.iloc[0].strike, calls_sorted_by_OI.iloc[0].volume, calls_sorted_by_OI.iloc[0].openInterest)
-        call_contract_with_2nd_largest_OI = (calls_sorted_by_OI.iloc[1].strike, calls_sorted_by_OI.iloc[1].volume,
-                                             calls_sorted_by_OI.iloc[1].openInterest) if len(
-            calls_sorted_by_OI) > 1 else (None, 0.0, 0)
-        call_contract_with_3rd_largest_OI = (calls_sorted_by_OI.iloc[2].strike, calls_sorted_by_OI.iloc[2].volume,
-                                             calls_sorted_by_OI.iloc[2].openInterest) if len(
-            calls_sorted_by_OI) > 2 else (None, 0.0, 0)
+            calls_sorted_by_OI.iloc[0].strike,
+            calls_sorted_by_OI.iloc[0].volume,
+            calls_sorted_by_OI.iloc[0].openInterest,
+            calls_sorted_by_OI.iloc[0].impliedVolatility  # NEW
+        )
+        call_contract_with_2nd_largest_OI = (
+            calls_sorted_by_OI.iloc[1].strike,
+            calls_sorted_by_OI.iloc[1].volume,
+            calls_sorted_by_OI.iloc[1].openInterest,
+            calls_sorted_by_OI.iloc[1].impliedVolatility  # NEW
+        ) if len(calls_sorted_by_OI) > 1 else (None, 0.0, 0, 0.0)
+        call_contract_with_3rd_largest_OI = (
+            calls_sorted_by_OI.iloc[2].strike,
+            calls_sorted_by_OI.iloc[2].volume,
+            calls_sorted_by_OI.iloc[2].openInterest,
+            calls_sorted_by_OI.iloc[2].impliedVolatility  # NEW
+        ) if len(calls_sorted_by_OI) > 2 else (None, 0.0, 0, 0.0)
     else:
-        call_contract_with_largest_OI = (None, 0.0, 0)
-        call_contract_with_2nd_largest_OI = (None, 0.0, 0)
-        call_contract_with_3rd_largest_OI = (None, 0.0, 0)
+        call_contract_with_largest_OI = (None, 0.0, 0, 0.0)
+        call_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0)
+        call_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0)
 
-    # puts - get top 3
+    # puts - get top 3 (NOW WITH IV)
     if not put_OI.empty:
         put_options_sorted_by_OI = put_OI.sort_values('openInterest', ascending=False)
         put_contract_with_largest_OI = (
-        put_options_sorted_by_OI.iloc[0].strike, put_options_sorted_by_OI.iloc[0].volume,
-        put_options_sorted_by_OI.iloc[0].openInterest)
+            put_options_sorted_by_OI.iloc[0].strike,
+            put_options_sorted_by_OI.iloc[0].volume,
+            put_options_sorted_by_OI.iloc[0].openInterest,
+            put_options_sorted_by_OI.iloc[0].impliedVolatility  # NEW
+        )
         put_contract_with_2nd_largest_OI = (
-        put_options_sorted_by_OI.iloc[1].strike, put_options_sorted_by_OI.iloc[1].volume,
-        put_options_sorted_by_OI.iloc[1].openInterest) if len(put_options_sorted_by_OI) > 1 else (None, 0.0, 0)
+            put_options_sorted_by_OI.iloc[1].strike,
+            put_options_sorted_by_OI.iloc[1].volume,
+            put_options_sorted_by_OI.iloc[1].openInterest,
+            put_options_sorted_by_OI.iloc[1].impliedVolatility  # NEW
+        ) if len(put_options_sorted_by_OI) > 1 else (None, 0.0, 0, 0.0)
         put_contract_with_3rd_largest_OI = (
-        put_options_sorted_by_OI.iloc[2].strike, put_options_sorted_by_OI.iloc[2].volume,
-        put_options_sorted_by_OI.iloc[2].openInterest) if len(put_options_sorted_by_OI) > 2 else (None, 0.0, 0)
+            put_options_sorted_by_OI.iloc[2].strike,
+            put_options_sorted_by_OI.iloc[2].volume,
+            put_options_sorted_by_OI.iloc[2].openInterest,
+            put_options_sorted_by_OI.iloc[2].impliedVolatility  # NEW
+        ) if len(put_options_sorted_by_OI) > 2 else (None, 0.0, 0, 0.0)
     else:
-        put_contract_with_largest_OI = (None, 0.0, 0)
-        put_contract_with_2nd_largest_OI = (None, 0.0, 0)
-        put_contract_with_3rd_largest_OI = (None, 0.0, 0)
+        put_contract_with_largest_OI = (None, 0.0, 0, 0.0)
+        put_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0)
+        put_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0)
 
-            # SUM of option chains 'openInterest'
+        # SUM of option chains 'openInterest'
     call_options_OI_sum = calls.openInterest.sum()
     put_options_OI_sum = puts.openInterest.sum()
 
-                    # // Volume‑based logic
+    # // Volume‑based logic (NOW WITH IV)
     valid_call_vol = calls[calls.volume > 0]
     valid_put_vol = puts[puts.volume > 0]
 
-        # calls
+    # calls
     if not valid_call_vol.empty:
         calls_sorted_by_volume = valid_call_vol.sort_values('volume', ascending=False).iloc[0]
-        call_contract_with_largest_volume = (calls_sorted_by_volume.strike, calls_sorted_by_volume.volume, calls_sorted_by_volume.openInterest)
+        call_contract_with_largest_volume = (
+            calls_sorted_by_volume.strike,
+            calls_sorted_by_volume.volume,
+            calls_sorted_by_volume.openInterest,
+            calls_sorted_by_volume.impliedVolatility  # NEW
+        )
         call_last_price = float(calls_sorted_by_volume.lastPrice)
         call_total_spent = int(call_last_price * 100 * calls_sorted_by_volume.volume)
     else:
-        call_contract_with_largest_volume = (None, 0.0, 0)
+        call_contract_with_largest_volume = (None, 0.0, 0, 0.0)
         call_last_price = 0.0
         call_total_spent = 0
 
         # puts
     if not valid_put_vol.empty:
         puts_sorted_by_volume = valid_put_vol.sort_values('volume', ascending=False).iloc[0]
-        put_contract_with_largest_volume = (puts_sorted_by_volume.strike, puts_sorted_by_volume.volume, puts_sorted_by_volume.openInterest)
+        put_contract_with_largest_volume = (
+            puts_sorted_by_volume.strike,
+            puts_sorted_by_volume.volume,
+            puts_sorted_by_volume.openInterest,
+            puts_sorted_by_volume.impliedVolatility  # NEW
+        )
         put_last_price = float(puts_sorted_by_volume.lastPrice)
         put_total_spent = int(put_last_price * 100 * puts_sorted_by_volume.volume)
     else:
-        put_contract_with_largest_volume = (None, 0.0, 0)
+        put_contract_with_largest_volume = (None, 0.0, 0, 0.0)
         put_last_price = 0.0
         put_total_spent = 0
 
@@ -165,7 +200,7 @@ def pull_option_chain(ticker, expiration_date):
     call_options_volume_sum = int(calls["volume"].sum())
     put_options_volume_sum = int(puts["volume"].sum())
 
-        # 'Unusual Volume' section
+    # 'Unusual Volume' section
     top_call_volume_to_oi = safe_divide(call_contract_with_largest_volume[1], call_contract_with_largest_volume[2])
     top_put_volume_to_oi = safe_divide(put_contract_with_largest_volume[1], put_contract_with_largest_volume[2])
 
@@ -175,22 +210,23 @@ def pull_option_chain(ticker, expiration_date):
     unusual_call = (top_call_volume_to_oi * 0.75) + (top_call_volume_to_chainOI * 0.25)
     unusual_put = (top_put_volume_to_oi * 0.75) + (top_put_volume_to_chainOI * 0.25)
 
-    # Small helper for converting data types to make them PostgreSQL-friendly if needed
+    # Small helper for converting data types (NOW HANDLES 4-TUPLES)
     def to_py_tuple(tup):
-        """Convert (strike, volume, OI) into native Python types,
-           treating None→0.0 for strike and None→0 for volume/OI."""
-        strike, vol, oi = tup
+        """Convert (strike, volume, OI, IV) into native Python types."""
+        strike, vol, oi, iv = tup
         # if there's literally no contract, give zeros
         if strike is None:
-            return (0.0, 0, 0)
+            return (0.0, 0, 0, 0.0)
         # otherwise convert normally
         return (
             float(strike),
             int(vol),
             int(oi),
+            float(iv)
         )
-    # // FINAL DICTIONARY:
-    return {
+
+    # // FINAL DICTIONARY (NOW WITH IV):
+    result = {
         "ticker": ticker.ticker,
         "expiration_date": expiration_date,
         # Open Interest
@@ -214,7 +250,12 @@ def pull_option_chain(ticker, expiration_date):
         "call_total_spent": call_total_spent,
         "put_last_price": put_last_price,
         "put_total_spent": put_total_spent,
+        # Store raw dataframes for GEX processing
+        "_calls_df": calls,
+        "_puts_df": puts,
     }
+
+    return result
 
 
 # ── load & flatten tickers.json ──
@@ -223,15 +264,16 @@ with open("tickers.json") as f:
 
 all_tickers = [
     {
-        "symbol":    t["symbol"],
+        "symbol": t["symbol"],
         "full_name": t["full_name"],
-        "sector":    sector,
-        "industry":  industry
+        "sector": sector,
+        "industry": industry
     }
     for sector, inds in raw.items()
     for industry, ts in inds.items()
     for t in ts
 ]
+
 
 def already_done_tickers():
     conn = sqlite3.connect("options.db")
@@ -239,15 +281,17 @@ def already_done_tickers():
         df = pd.read_sql_query("SELECT DISTINCT ticker FROM option_chain", conn)
         done = set(df["ticker"])
     except Exception as e:
-        # if the table doesn't exist yet, treat it as “no tickers done”
+        # if the table doesn't exist yet, treat it as "no tickers done"
         done = set()
     finally:
         conn.close()
     return done
 
+
 # expose for orchestrator
 options_dictionary = []
 unusual_volume_report = []
+gex_report_list = []  # NEW
 
 done = already_done_tickers()
 all_symbols = {info["symbol"] for info in all_tickers}
@@ -265,6 +309,15 @@ for info in all_tickers:
 
     logger.info(f"Starting {sym}")
     ticker = yf.Ticker(sym)
+
+    # Get spot price once (used for all expirations)
+    try:
+        spot_price = ticker.fast_info['last_price']
+    except Exception as e:
+        logger.error(f"Could not fetch spot price for {sym}: {e}")
+        time.sleep(1.1)
+        continue
+
     try:
         expirations = ticker.options
     except Exception as e:
@@ -274,6 +327,7 @@ for info in all_tickers:
 
     rows_this_ticker = []
     unusual_this_ticker = []
+    gex_this_ticker = []  # NEW
 
     # 1) pull every expiration
     for exp in expirations:
@@ -298,7 +352,7 @@ for info in all_tickers:
                 "side": "call",
                 **dict(zip(
                     ["strike", "volume", "openInterest"],
-                    row["call_with_the_largest_volume"]
+                    row["call_with_the_largest_volume"][:3]  # Only first 3 (strike, vol, oi)
                 )),
                 "unusualness": row["call_unusualness"],
                 "total_spent": row["call_total_spent"],
@@ -311,23 +365,53 @@ for info in all_tickers:
                 "side": "put",
                 **dict(zip(
                     ["strike", "volume", "openInterest"],
-                    row["put_with_the_largest_volume"]
+                    row["put_with_the_largest_volume"][:3]  # Only first 3
                 )),
                 "unusualness": row["put_unusualness"],
                 "total_spent": row["put_total_spent"],
             })
 
-    # 3) keep for in‑memory lists (if you ever want them later)
+        # 3) NEW: Calculate GEX for this expiration
+        try:
+            from scripts.GEX_model import process_ticker_gex_from_dataframes
+
+            gex_data = process_ticker_gex_from_dataframes(
+                ticker_symbol=sym,
+                calls_df=row["_calls_df"],
+                puts_df=row["_puts_df"],
+                spot_price=spot_price,
+                expiration_date=exp
+            )
+
+            # Add metadata
+            gex_data.update({
+                "sector": info["sector"],
+                "industry": info["industry"]
+            })
+
+            gex_this_ticker.append(gex_data)
+
+        except Exception as e:
+            logger.error(f"GEX calculation failed for {sym} @ {exp}: {e}", exc_info=True)
+
+    # 4) keep for in‑memory lists
     options_dictionary.extend(rows_this_ticker)
     unusual_volume_report.extend(unusual_this_ticker)
+    gex_report_list.extend(gex_this_ticker)  # NEW
 
-    # 4) write as you go (survives crashes mid‑run)
+    # 5) write as you go (survives crashes mid‑run)
     if rows_this_ticker:
         from upsert_options import upsert_rows
+
         upsert_rows(rows_this_ticker)
     if unusual_this_ticker:
         from upsert_options import upsert_unusual_report
+
         upsert_unusual_report(unusual_this_ticker)
+    if gex_this_ticker:  # NEW
+        from upsert_options import upsert_gex_report
+
+        upsert_gex_report(gex_this_ticker)
 
     # ─── compute & upsert Market Structure for this ticker ───
     from upsert_options import upsert_market_structure
@@ -369,9 +453,8 @@ for info in all_tickers:
         # mid‑strike vs spot & pct_diff
         df_ms["mid_strike"] = (df_ms["max_call_strike"] + df_ms["max_put_strike"]) / 2
         try:
-            last_price = yf.Ticker(sym).fast_info["last_price"]
             df_ms = df_ms.dropna(subset=["mid_strike"])
-            df_ms["pct_diff"] = df_ms["mid_strike"] / last_price - 1
+            df_ms["pct_diff"] = df_ms["mid_strike"] / spot_price - 1
             # filter ±30% only if it exists in the first place:
             df_ms = df_ms[df_ms["pct_diff"].abs() >= OTM_THRESHOLD]
         except Exception:
@@ -379,45 +462,67 @@ for info in all_tickers:
             df_ms = df_ms.iloc[0:0]
 
     if not df_ms.empty:
-            # bullish/bearish
-            df_ms["structure"] = df_ms["pct_diff"].apply(
-                lambda x: "BULLISH" if x > 0 else "BEARISH"
-            )
-            # avg OI
-            df_ms["avg_oi"] = (
-                df_ms["max_call_oi"] + df_ms["max_put_oi"]
-            ) / 2
-            # pairedness
-            df_ms["pairedness"] = df_ms.apply(
-                lambda r: (
+        # bullish/bearish
+        df_ms["structure"] = df_ms["pct_diff"].apply(
+            lambda x: "BULLISH" if x > 0 else "BEARISH"
+        )
+        # avg OI
+        df_ms["avg_oi"] = (
+                                  df_ms["max_call_oi"] + df_ms["max_put_oi"]
+                          ) / 2
+        # pairedness
+        df_ms["pairedness"] = df_ms.apply(
+            lambda r: (
                     min(r["max_call_strike"], r["max_put_strike"])
                     / max(r["max_call_strike"], r["max_put_strike"])
-                ) if (r["max_call_strike"] and r["max_put_strike"]) else 0,
-                axis=1
+            ) if (r["max_call_strike"] and r["max_put_strike"]) else 0,
+            axis=1
+        )
+        # final score
+        df_ms["final_score"] = (
+                                       df_ms["pct_diff"].abs() * df_ms["avg_oi"]
+                                       * (1 + df_ms["days_to_expiry"] / 365)
+                               ) * (1 + df_ms["pairedness"])
+
+        # pick top row
+        idx = df_ms["final_score"].idxmax()
+        top = df_ms.loc[[idx]].copy()
+        top["pct_diff"] = (top["pct_diff"] * 100).round(1)
+        top["avg_oi"] = top["avg_oi"].round(0).astype(int)
+        top["pairedness"] = top["pairedness"].round(2)
+        top["final_score"] = top["final_score"].round(2)
+        top["expiration_date"] = top["expiration_date"].dt.strftime("%Y-%m-%d")
+
+        ms_row = top[[
+            "expiration_date", "sector", "industry", "structure",
+            "pct_diff", "avg_oi", "days_to_expiry",
+            "pairedness", "final_score"
+        ]].iloc[0].to_dict()
+        ms_row["ticker"] = sym
+
+        upsert_market_structure([ms_row])
+
+        # ─── NEW: Combine Market Structure + GEX → Ranked Plays ───
+        # Find matching GEX data for this expiration
+        matching_gex = [g for g in gex_this_ticker if g["expiration_date"] == ms_row["expiration_date"]]
+
+        if matching_gex:
+            from scripts.GEX_model import calculate_gex_score
+            from upsert_options import upsert_gex_ranked_plays
+
+            gex_scored = calculate_gex_score(
+                gex_data=matching_gex[0],
+                market_structure_data={
+                    'max_call_strike': top["max_call_strike"].iloc[0],
+                    'max_put_strike': top["max_put_strike"].iloc[0],
+                    'final_score': ms_row["final_score"],
+                    'avg_oi': ms_row["avg_oi"],
+                    'structure': ms_row["structure"],
+                }
             )
-            # final score
-            df_ms["final_score"] = (
-                df_ms["pct_diff"].abs() * df_ms["avg_oi"]
-                * (1 + df_ms["days_to_expiry"] / 365)
-            ) * (1 + df_ms["pairedness"])
 
-            # pick top row
-            idx = df_ms["final_score"].idxmax()
-            top = df_ms.loc[[idx]].copy()
-            top["pct_diff"] = (top["pct_diff"] * 100).round(1)
-            top["avg_oi"] = top["avg_oi"].round(0).astype(int)
-            top["pairedness"] = top["pairedness"].round(2)
-            top["final_score"] = top["final_score"].round(2)
-            top["expiration_date"] = top["expiration_date"].dt.strftime("%Y-%m-%d")
+            upsert_gex_ranked_plays([gex_scored])
 
-            ms_row = top[[
-                "expiration_date", "sector", "industry", "structure",
-                "pct_diff", "avg_oi", "days_to_expiry",
-                "pairedness", "final_score"
-            ]].iloc[0].to_dict()
-            ms_row["ticker"] = sym
-
-            upsert_market_structure([ms_row])
-
-    logger.info(f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual")
+    logger.info(
+        f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual / {len(gex_this_ticker)} GEX")
     time.sleep(0.72)
