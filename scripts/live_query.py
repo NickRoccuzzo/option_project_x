@@ -12,6 +12,11 @@ from typing import Optional, Tuple, List
 
 logger = logging.getLogger(__name__)
 
+def replace_zeros_with_none(series: pd.Series) -> pd.Series:
+    """Replace zero values with None so Plotly skips them in line plots."""
+    return series.replace(0, None)
+
+
 
 def safe_divide(n: float, d: float) -> float:
     """Safe division helper to avoid divide-by-zero errors."""
@@ -331,12 +336,21 @@ def get_live_chain_summary(symbol: str) -> dict:
 
 def make_live_option_chain_figure(
         symbol: str,
-        show_unusual: bool = False
+        show_unusual: bool = False,  # Deprecated parameter, kept for compatibility
+        highlight_expiry: str | None = None,
+        highlight_structure: str | None = None
 ):
     """
     Create an option chain figure using live data from yfinance.
-    Returns (figure, error_message, data_source)
-    where data_source is either "live" or None if error.
+
+    Mirrors the look/feel of utils.make_option_chain_figure:
+      - Plots top 3 OI strikes per expiry (1st/2nd/3rd) for calls & puts
+      - Adds last-price line
+      - Adds unified "Top 3 Volume" annotations across ALL expirations (with special highlight for #1)
+      - Optional subtle vrect highlight for a specific expiry
+
+    Returns:
+        (figure, error_message, data_source) where data_source is "live" or None if error.
     """
     from option_project_x.scripts.utils import (
         get_last_price_and_change,
@@ -348,35 +362,58 @@ def make_live_option_chain_figure(
     import plotly.graph_objects as go
     from html import escape
 
-    symbol = symbol.strip().upper()
+    symbol = (symbol or "").strip().upper()
 
     # Get live data
     df, error = get_live_option_data(symbol)
     if error:
         return None, error, None
 
-    # Get price info
+    # Robust last/prev and daily change
     last_price, prev_close, chg_abs, chg_pct = get_last_price_and_change(symbol)
 
     # Prepare data for visualization
     labels = df['expiration_date'].dt.strftime('%Y-%m-%d').tolist()
     idx = np.arange(len(df))
 
-    # Normalize for marker sizing
-    all_oi = np.concatenate([df['call_OI_OI'], df['put_OI_OI']])
-    if all_oi.size and all_oi.max() > all_oi.min():
+    # Find highlighted expiry index if provided
+    highlight_idx = None
+    if highlight_expiry:
+        try:
+            highlight_idx = labels.index(highlight_expiry)
+        except ValueError:
+            pass
+
+    # Replace zeros with None for cleaner line plots
+    for col in (
+        'call_strike_OI', 'put_strike_OI',
+        'call_strike_OI_2nd', 'call_strike_OI_3rd',
+        'put_strike_OI_2nd', 'put_strike_OI_3rd'
+    ):
+        if col in df.columns:
+            df[col] = replace_zeros_with_none(df[col])
+
+    # Normalize for PRIMARY marker sizing (handle NaN)
+    call_oi_values = df['call_OI_OI'].fillna(0).values
+    put_oi_values = df['put_OI_OI'].fillna(0).values
+    all_oi = np.concatenate([call_oi_values, put_oi_values])
+
+    if all_oi.size and all_oi.max() > 0:
         mi, ma = all_oi.min(), all_oi.max()
-        norm = (all_oi - mi) / (ma - mi)
+        norm = np.ones_like(all_oi) if ma == mi else (all_oi - mi) / (ma - mi)
         half = len(df)
         call_norm, put_norm = norm[:half], norm[half:]
     else:
-        call_norm = put_norm = np.ones(len(df))
+        call_norm = put_norm = np.zeros(len(df))
 
     call_sizes = ThemeColors.SIZE_FLOOR + call_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
     put_sizes = ThemeColors.SIZE_FLOOR + put_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
 
     # Normalize for SECONDARY marker sizing (2nd largest OI)
-    all_oi_2nd = np.concatenate([df['call_OI_OI_2nd'], df['put_OI_OI_2nd']])
+    call_oi_2nd_values = df['call_OI_OI_2nd'].fillna(0).values
+    put_oi_2nd_values = df['put_OI_OI_2nd'].fillna(0).values
+    all_oi_2nd = np.concatenate([call_oi_2nd_values, put_oi_2nd_values])
+
     if all_oi_2nd.size and all_oi_2nd.max() > 0:
         mi2, ma2 = all_oi_2nd.min(), all_oi_2nd.max()
         norm2 = np.ones_like(all_oi_2nd) if ma2 == mi2 else (all_oi_2nd - mi2) / (ma2 - mi2)
@@ -386,11 +423,15 @@ def make_live_option_chain_figure(
         call_norm_2nd = put_norm_2nd = np.zeros(len(df))
 
     call_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + call_norm_2nd * (
-                ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
-    put_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + put_norm_2nd * (ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
+            ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
+    put_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + put_norm_2nd * (
+            ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
 
     # Normalize for TERTIARY marker sizing (3rd largest OI)
-    all_oi_3rd = np.concatenate([df['call_OI_OI_3rd'], df['put_OI_OI_3rd']])
+    call_oi_3rd_values = df['call_OI_OI_3rd'].fillna(0).values
+    put_oi_3rd_values = df['put_OI_OI_3rd'].fillna(0).values
+    all_oi_3rd = np.concatenate([call_oi_3rd_values, put_oi_3rd_values])
+
     if all_oi_3rd.size and all_oi_3rd.max() > 0:
         mi3, ma3 = all_oi_3rd.min(), all_oi_3rd.max()
         norm3 = np.ones_like(all_oi_3rd) if ma3 == mi3 else (all_oi_3rd - mi3) / (ma3 - mi3)
@@ -400,10 +441,11 @@ def make_live_option_chain_figure(
         call_norm_3rd = put_norm_3rd = np.zeros(len(df))
 
     call_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + call_norm_3rd * (
-                ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
-    put_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + put_norm_3rd * (ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
+            ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
+    put_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + put_norm_3rd * (
+            ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
 
-    # Build traces with PRIMARY markers
+    # Build traces with PRIMARY markers (connectgaps=True skips None values)
     fig = go.Figure([
         go.Scatter(
             x=idx, y=df['call_strike_OI'], mode='markers+lines', name='Call Strike',
@@ -416,7 +458,8 @@ def make_live_option_chain_figure(
                 line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
             ),
             customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
-            hovertemplate='CALL $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>'
+            hovertemplate='CALL $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>',
+            connectgaps=True
         ),
         go.Scatter(
             x=idx, y=df['put_strike_OI'], mode='markers+lines', name='Put Strike',
@@ -429,7 +472,8 @@ def make_live_option_chain_figure(
                 line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
             ),
             customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),
-            hovertemplate='PUT $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>'
+            hovertemplate='PUT $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>',
+            connectgaps=True
         ),
         go.Bar(
             x=idx, y=df['call_OI_sum'], name='Call OI Sum', yaxis='y2', opacity=0.45,
@@ -441,7 +485,7 @@ def make_live_option_chain_figure(
         )
     ])
 
-    # Add 2nd largest OI with SMALLER MARKERS + lines
+    # Add 2nd/3rd largest OI with smaller markers + lines
     fig.add_trace(
         go.Scatter(
             x=idx, y=df['call_strike_OI_2nd'],
@@ -456,7 +500,8 @@ def make_live_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_CALL_COLOR)
             ),
             opacity=0.5,
-            hovertemplate='2nd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_2nd'].astype(str) + '<extra></extra>'
+            hovertemplate='2nd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_2nd'].astype(str) + '<extra></extra>',
+            connectgaps=True
         )
     )
     fig.add_trace(
@@ -473,7 +518,8 @@ def make_live_option_chain_figure(
                 line=dict(width=1.0, color=ThemeColors.LINE_CALL_COLOR)
             ),
             opacity=0.3,
-            hovertemplate='3rd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_3rd'].astype(str) + '<extra></extra>'
+            hovertemplate='3rd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_3rd'].astype(str) + '<extra></extra>',
+            connectgaps=True
         )
     )
     fig.add_trace(
@@ -490,7 +536,8 @@ def make_live_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_PUT_COLOR)
             ),
             opacity=0.5,
-            hovertemplate='2nd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_2nd'].astype(str) + '<extra></extra>'
+            hovertemplate='2nd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_2nd'].astype(str) + '<extra></extra>',
+            connectgaps=True
         )
     )
     fig.add_trace(
@@ -507,11 +554,28 @@ def make_live_option_chain_figure(
                 line=dict(width=1.0, color=ThemeColors.LINE_PUT_COLOR)
             ),
             opacity=0.3,
-            hovertemplate='3rd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_3rd'].astype(str) + '<extra></extra>'
+            hovertemplate='3rd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_3rd'].astype(str) + '<extra></extra>',
+            connectgaps=True
         )
     )
 
-    # Add last price line
+    # Highlight expiration date band (optional)
+    if highlight_idx is not None:
+        structure = (highlight_structure or "").strip().upper()
+        shade = {
+            "BULLISH": "rgba(50, 168, 82, 0.16)",
+            "BEARISH": "rgba(222, 53, 87, 0.16)",
+        }.get(structure, "rgba(138, 43, 226, 0.12)")
+
+        fig.add_vrect(
+            x0=highlight_idx - 0.5,
+            x1=highlight_idx + 0.5,
+            fillcolor=shade,
+            layer="below",
+            line_width=0
+        )
+
+    # Last price line
     if last_price is not None:
         fig.add_hline(
             y=last_price,
@@ -521,94 +585,95 @@ def make_live_option_chain_figure(
             annotation_font_color=ThemeColors.TEXT_PRIMARY
         )
 
-    # Add unusual volume annotations if requested (match utils.py look/feel)
-    if show_unusual:
-        uv_df, _ = get_live_unusual_volume(symbol)
-        if uv_df is not None and not uv_df.empty:
-            pos_map = {lbl: i for i, lbl in enumerate(labels)}
-            shown = 0
+    # Unified annotation system: Top 3 volume contracts (live)
+    summary = get_live_chain_summary(symbol)
+    top_contracts = summary.get('top_volume_contracts', [])
 
-            for _, row in uv_df.iterrows():
-                if shown >= 5:
-                    break
+    if top_contracts:
+        pos_map = {lbl: i for i, lbl in enumerate(labels)}
 
-                key = row['expiration_date'].strftime('%Y-%m-%d')
-                if key not in pos_map:
-                    continue
+        for rank, contract in enumerate(top_contracts[:3], start=1):
+            exp_key = contract['expiration']
+            key = pd.to_datetime(exp_key).strftime('%Y-%m-%d')
+            if key not in pos_map:
+                continue
 
-                is_call = row['side'].lower() == 'call'
-                pos = pos_map[key]
+            pos = pos_map[key]
+            strike = float(contract['strike'])
+            side = (contract['side'] or '').upper()
+            volume = int(contract['volume'])
+            spent = float(contract.get('spent', 0))
 
-                # Compact formatting like utils.py
-                vol_fmt = format_volume_compact(int(row['volume']))
-                oi_fmt = format_volume_compact(int(row['openInterest']))
-                spent_val = float(row.get('total_spent', 0.0))
-                spent_fmt = format_money_compact(spent_val)
+            is_call = side == 'CALL'
+            vol_fmt = format_volume_compact(volume)
+            spent_fmt = format_money_compact(spent)
 
-                # Multi-line annotation text (strike / qty+OI / $spent)
-                annotation_text = (
-                    f"${row['strike']:.0f} {row['side'].upper()}<br>"
-                    f"Qty: {vol_fmt} / OI: {oi_fmt}<br>"
-                    f"{spent_fmt}"
-                )
+            annotation_text = (
+                f"${strike:.0f} {side}<br>"
+                f"Vol: {vol_fmt}<br>"
+                f"{spent_fmt}"
+            )
 
-                # Calls above, puts below (match offsets & borders from utils.py)
-                ay = -40 if is_call else 40
-                border_color = (
-                    ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
-                )
+            ay = -45 if is_call else 45
+            border_color = ThemeColors.LINE_CALL_COLOR if is_call else ThemeColors.LINE_PUT_COLOR
 
-                fig.add_annotation(
-                    x=pos,
-                    y=row['strike'],
-                    text=annotation_text,
-                    showarrow=True,
-                    arrowhead=2,
-                    arrowsize=1,
-                    arrowwidth=2,
-                    ax=0,
-                    ay=ay,
-                    bgcolor=ThemeColors.ANNOTATION_BG,
-                    bordercolor=border_color,
-                    borderwidth=2.5,
-                    borderpad=6,
-                    font=dict(
-                        size=10,
-                        color=ThemeColors.TEXT_ON_DARK,
-                        family="Arial, sans-serif",
+            # Special light blue background for #1 ranked contract
+            if rank == 1:
+                bg_color = "rgba(100, 180, 255, 0.95)"
+                border_width = 3.0
+                font_size = 11
+            else:
+                bg_color = ThemeColors.ANNOTATION_BG
+                border_width = 2.5
+                font_size = 10
+
+            fig.add_annotation(
+                x=pos,
+                y=strike,
+                text=annotation_text,
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1,
+                arrowwidth=2,
+                ax=0,
+                ay=ay,
+                bgcolor=bg_color,
+                bordercolor=border_color,
+                borderwidth=border_width,
+                borderpad=6,
+                font=dict(
+                    size=font_size,
+                    color=ThemeColors.TEXT_ON_DARK,
+                    family="Arial, sans-serif"
+                ),
+                align="center",
+                opacity=0.95
+            )
+
+            marker_size = 24 if rank == 1 else 20
+            marker_opacity = 1.0 if rank == 1 else 0.85
+
+            fig.add_trace(
+                go.Scatter(
+                    x=[pos],
+                    y=[strike],
+                    mode='markers',
+                    showlegend=False,
+                    marker=dict(
+                        size=marker_size,
+                        symbol='circle',
+                        color=ThemeColors.POSITIVE_COLOR if is_call else ThemeColors.NEGATIVE_COLOR,
+                        line=dict(width=3, color=ThemeColors.TEXT_ON_DARK),
+                        opacity=marker_opacity
                     ),
-                    align="center",
-                    opacity=0.95,
-                )
-
-                # Emphasize the point (same marker styling as utils.py)
-                fig.add_trace(
-                    go.Scatter(
-                        x=[pos],
-                        y=[row['strike']],
-                        mode='markers',
-                        showlegend=False,
-                        marker=dict(
-                            size=22,
-                            symbol='circle',
-                            color=(
-                                ThemeColors.POSITIVE_COLOR
-                                if is_call
-                                else ThemeColors.NEGATIVE_COLOR
-                            ),
-                            line=dict(width=3, color=ThemeColors.TEXT_ON_DARK),
-                            opacity=0.9,
-                        ),
-                        hovertemplate=(
-                            "<b>UNUSUAL VOLUME</b><br>"
-                            f"Strike: ${row['strike']:.2f}<br>"
-                            f"Vol: {vol_fmt}<br>"
-                            f"OI: {oi_fmt}<br>"
-                            f"Spent: {spent_fmt}<extra></extra>"
-                        ),
+                    hovertemplate=(
+                        f"<b>TOP #{rank} VOLUME</b><br>"
+                        f"Strike: ${strike:.2f}<br>"
+                        f"Vol: {vol_fmt}<br>"
+                        f"Spent: {spent_fmt}<extra></extra>"
                     )
                 )
-                shown += 1
+            )
 
     # Layout
     full_name = get_full_name(symbol)
@@ -642,6 +707,9 @@ def make_live_option_chain_figure(
     title_parts = [f"{ticker_html} | {name_html}", live_badge]
     if price_html:
         title_parts.append(price_html)
+
+    if highlight_expiry:
+        title_parts.append(f"Expiry: {highlight_expiry}")
 
     title_html = " | ".join(title_parts)
 

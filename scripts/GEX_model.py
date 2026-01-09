@@ -104,6 +104,12 @@ def safe_dte(expiration_date, default_dte: int = 30) -> int:
         )
         return default_dte
 
+
+def dte_weight(dte: float, half_life_days: float = 21.0) -> float:
+    """Exponential decay weight. DTE in calendar days."""
+    dte = max(float(dte), 0.0)
+    return float(np.exp(-dte / float(half_life_days)))
+
 def calculate_contract_gex(
         strike: float,
         oi: int,
@@ -446,3 +452,81 @@ def calculate_gex_score(
         'interpretation': interpretation,
         'structure': structure,
     }
+
+
+def build_ticker_summary(
+    gex_rows_df: pd.DataFrame,
+    near_term_cutoff: int = 30,
+    half_life_days: float = 21.0,
+    significant_gex: float = 1e9,
+) -> pd.DataFrame:
+    """
+    Returns a ticker-level summary DF while keeping your per-exp table unchanged.
+    """
+
+    df = gex_rows_df.copy()
+
+    # Normalize column names if needed
+    required = ["ticker", "expiration_date", "net_gex", "gex_regime", "days_to_expiry"]
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        raise ValueError(f"build_ticker_summary missing required columns: {missing}")
+
+    # Ensure numeric
+    df["days_to_expiry"] = pd.to_numeric(df["days_to_expiry"], errors="coerce").fillna(0).astype(int)
+    df["net_gex"] = pd.to_numeric(df["net_gex"], errors="coerce").fillna(0.0)
+
+    # Weighting
+    df["w"] = df["days_to_expiry"].apply(lambda x: dte_weight(x, half_life_days))
+    df["w_net_gex"] = df["net_gex"] * df["w"]
+    df["abs_net_gex"] = df["net_gex"].abs()
+
+    summaries = []
+
+    for ticker, g in df.groupby("ticker", sort=False):
+        # Dominant expiry by absolute (unweighted) net_gex
+        top_idx = g["abs_net_gex"].idxmax()
+        top = df.loc[top_idx]
+
+        # Contribution concentration (use abs to avoid cancellation)
+        abs_sum = float(g["abs_net_gex"].sum())
+        dominant_contrib = float(top["abs_net_gex"] / abs_sum) if abs_sum > 0 else 0.0
+
+        # Near-term (<= cutoff) weighted net gex
+        near = g[g["days_to_expiry"] <= near_term_cutoff]
+        near_term_net = float(near["w_net_gex"].sum()) if not near.empty else 0.0
+
+        # All-term weighted net gex (context)
+        all_term_net = float(g["w_net_gex"].sum())
+
+        # Classify ticker-level regime using near-term weighted net
+        if near_term_net < -significant_gex:
+            ticker_regime = "NEGATIVE_GAMMA"
+        elif near_term_net > significant_gex:
+            ticker_regime = "POSITIVE_GAMMA"
+        else:
+            ticker_regime = "NEUTRAL"
+
+        summaries.append({
+            "ticker": ticker,
+            "ticker_regime": ticker_regime,
+            "near_term_net_gex_w": near_term_net,
+            "all_term_net_gex_w": all_term_net,
+            "dominant_expiry": str(top["expiration_date"]),
+            "dominant_dte": int(top["days_to_expiry"]),
+            "dominant_expiry_net_gex": float(top["net_gex"]),
+            "dominant_expiry_regime": str(top["gex_regime"]),
+            "dominant_contribution": dominant_contrib,
+            "num_expirations": int(len(g)),
+        })
+
+    out = pd.DataFrame(summaries)
+
+    # Useful sorting: strongest near-term accelerator/dampener at top
+    out["abs_near_term_net_gex_w"] = out["near_term_net_gex_w"].abs()
+    out = out.sort_values(["abs_near_term_net_gex_w", "dominant_contribution"], ascending=False)\
+             .drop(columns=["abs_near_term_net_gex_w"])\
+             .reset_index(drop=True)
+
+    return out
+    

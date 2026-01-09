@@ -26,7 +26,7 @@ class ThemeColors:
 
     # OPEN-INTEREST Bar Graphs (OI)
     BAR_CALL_COLOR: str = "#397D75"
-    BAR_PUT_COLOR: str = "#800020"
+    BAR_PUT_COLOR: str = "#ed6a24"
 
     # MAX_CALL // MAX_PUT OI-squares
     # SHAPE
@@ -35,11 +35,11 @@ class ThemeColors:
     # SIZE:
     # Primary (largest OI)
     SIZE_FLOOR: int = 5
-    SIZE_PEAK: int = 600
+    SIZE_PEAK: int = 1000
 
     # Secondary (2nd largest OI) - ~30% of primary OI
     SIZE_FLOOR_2ND: int = 3
-    SIZE_PEAK_2ND: int = 180
+    SIZE_PEAK_2ND: int = 500
 
     # Tertiary (3rd largest OI) - ~17% of primary OI
     SIZE_FLOOR_3RD: int = 2

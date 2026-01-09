@@ -5,6 +5,9 @@ Shows whether large OI will accelerate or dampen price action.
 
 import logging
 from pathlib import Path
+import json
+from functools import lru_cache
+import numpy as np
 
 import dash
 import pandas as pd
@@ -23,6 +26,165 @@ from option_project_x.scripts.utils import make_option_chain_figure
 
 # Configure logging
 logger = logging.getLogger(__name__)
+
+
+# ============================================================================
+# TICKER METADATA (sector / industry enrichment via tickers.json)
+# ============================================================================
+
+@lru_cache(maxsize=1)
+def _ticker_meta_map() -> dict:
+    """Build a dict: SYMBOL -> {'sector': str, 'industry': str, 'full_name': str}."""
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parent / "tickers.json",
+        here.parent.parent / "tickers.json",
+        here.parent.parent.parent / "tickers.json",
+    ]
+
+    tickers_path = next((p for p in candidates if p.exists()), None)
+    if not tickers_path:
+        logger.warning("tickers.json not found; sector/industry enrichment disabled.")
+        return {}
+
+    try:
+        raw = json.loads(tickers_path.read_text(encoding="utf-8"))
+    except Exception as e:
+        logger.warning(f"Failed to read tickers.json: {e}")
+        return {}
+
+    meta: dict = {}
+    for sector, industries in (raw or {}).items():
+        if not isinstance(industries, dict):
+            continue
+        for industry, items in industries.items():
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                sym = (item.get("symbol") or "").strip().upper()
+                if not sym:
+                    continue
+                meta[sym] = {
+                    "sector": sector,
+                    "industry": industry,
+                    "full_name": (item.get("full_name") or "").strip()
+                }
+    return meta
+
+
+def enrich_with_sector_industry(df: pd.DataFrame) -> pd.DataFrame:
+    """Add sector/industry/full_name columns based on tickers.json."""
+    if df is None or df.empty or "symbol" not in df.columns:
+        return df
+
+    meta = _ticker_meta_map()
+    syms = df["symbol"].astype(str).str.strip().str.upper()
+
+    if not meta:
+        df["sector"] = "UNKNOWN"
+        df["industry"] = "UNKNOWN"
+        df["full_name"] = ""
+        return df
+
+    df["sector"] = syms.map(lambda s: meta.get(s, {}).get("sector", "UNKNOWN"))
+    df["industry"] = syms.map(lambda s: meta.get(s, {}).get("industry", "UNKNOWN"))
+    df["full_name"] = syms.map(lambda s: meta.get(s, {}).get("full_name", ""))
+    return df
+
+
+def build_ticker_summary(
+    df: pd.DataFrame,
+    near_term_cutoff: int = 30,
+    half_life_days: float = 21.0
+) -> pd.DataFrame:
+    """
+    From per-expiry rows -> one row per ticker.
+    Computes near-term (<=30D) weighted net GEX + all-exp net GEX + dominant expiry,
+    and adds peer-normalized percentile within industry.
+    """
+    if df is None or df.empty:
+        return pd.DataFrame()
+
+    df = df.copy()
+    df = enrich_with_sector_industry(df)
+
+    # Ensure numeric types
+    df["days_to_expiry"] = pd.to_numeric(df.get("days_to_expiry", 0), errors="coerce").fillna(0).astype(int)
+    df["net_gex"] = pd.to_numeric(df.get("net_gex", 0.0), errors="coerce").fillna(0.0)
+
+    # Weight nearer expirations more (exponential decay): weight = exp(-dte / half_life)
+    df["dte_weight"] = np.exp(-df["days_to_expiry"].clip(lower=0) / float(half_life_days))
+
+    near_df = df[df["days_to_expiry"] <= near_term_cutoff].copy()
+
+    # Near-term weighted net gex (sum of weighted net_gex)
+    if near_df.empty:
+        near_agg = pd.DataFrame({"symbol": df["symbol"].unique()})
+        near_agg["near30d_net_gex"] = 0.0
+        near_agg["near30d_abs_net_gex"] = 0.0
+        near_agg["near30d_rows"] = 0
+    else:
+        near_agg = (near_df.groupby("symbol", as_index=False)
+                    .apply(lambda g: pd.Series({
+                        "near30d_net_gex": float((g["net_gex"] * g["dte_weight"]).sum()),
+                        "near30d_abs_net_gex": float((g["net_gex"] * g["dte_weight"]).abs().sum()),
+                        "near30d_rows": int(len(g)),
+                    }))
+                    .reset_index(drop=True))
+
+    # All-exp net gex
+    all_agg = df.groupby("symbol", as_index=False).agg(
+        all_net_gex=("net_gex", "sum"),
+        all_abs_net_gex=("net_gex", lambda x: float(np.abs(x).sum())),
+        rows=("net_gex", "size"),
+        sector=("sector", "first"),
+        industry=("industry", "first"),
+        full_name=("full_name", "first"),
+    )
+
+    # Dominant expiry (largest abs(net_gex) per ticker)
+    df["abs_net_gex"] = df["net_gex"].abs()
+    dom_idx = df.groupby("symbol")["abs_net_gex"].idxmax()
+    dom = df.loc[dom_idx, ["symbol", "expiration_date", "net_gex", "days_to_expiry"]].copy()
+    dom = dom.rename(columns={
+        "expiration_date": "dominant_expiry",
+        "net_gex": "dominant_expiry_net_gex",
+        "days_to_expiry": "dominant_expiry_dte",
+    })
+
+    # Merge
+    out = all_agg.merge(near_agg, on="symbol", how="left").merge(dom, on="symbol", how="left")
+    out["near30d_net_gex"] = out["near30d_net_gex"].fillna(0.0)
+    out["near30d_abs_net_gex"] = out["near30d_abs_net_gex"].fillna(0.0)
+    out["near30d_rows"] = out["near30d_rows"].fillna(0).astype(int)
+
+    # Engine contribution: abs(dominant) / abs(all)
+    out["engine_contribution"] = np.where(
+        out["all_abs_net_gex"] > 0,
+        (out["dominant_expiry_net_gex"].abs() / out["all_abs_net_gex"]),
+        0.0
+    )
+
+    # Peer-normalized percentile within INDUSTRY based on near30d_abs_net_gex
+    def _pct_rank(s: pd.Series) -> pd.Series:
+        return s.rank(pct=True, method="average")
+
+    out["peer_pct_industry_near30d"] = (
+        out.groupby("industry")["near30d_abs_net_gex"].transform(_pct_rank).fillna(0.0)
+    )
+
+    # Display helpers
+    out["near30d_net_gex_b"] = (out["near30d_net_gex"] / 1e9).round(2)
+    out["all_net_gex_b"] = (out["all_net_gex"] / 1e9).round(2)
+    out["engine_contribution_pct"] = (out["engine_contribution"] * 100).round(0).astype(int)
+    out["peer_pct_industry_near30d"] = (out["peer_pct_industry_near30d"] * 100).round(0).astype(int)
+
+    # Sort: biggest near-term engine first (then peer rank)
+    out = out.sort_values(["near30d_abs_net_gex", "peer_pct_industry_near30d"], ascending=False)
+    return out
+
 
 # Register page
 dash.register_page(__name__, path="/gex-plays", name="GEX Plays")
@@ -99,6 +261,9 @@ def load_gex_plays() -> pd.DataFrame:
 
     # Format net_gex for display (in billions)
     df["net_gex_display"] = (df["net_gex"] / 1e9).round(2)
+
+    # Add sector/industry metadata
+    df = enrich_with_sector_industry(df)
 
     # Compute ranks
     total_n = len(df)
@@ -193,6 +358,95 @@ layout = html.Div([
             "border": "1px solid rgba(138, 43, 226, 0.2)"
         }
     ),
+
+
+# Ticker Summary panel (peer-normalized, near-term weighted)
+html.Div([
+    html.H3("Ticker Summary (≤30D Engine + Peer Context)", style={
+        "textAlign": "center",
+        "color": ThemeColors.TEXT_PRIMARY,
+        "marginBottom": "10px",
+        "fontSize": "15px"
+    }),
+    dash_table.DataTable(
+        id="gex-ticker-summary-table",
+        columns=[
+            {"name": "Ticker", "id": "symbol"},
+            {"name": "Sector", "id": "sector"},
+            {"name": "Industry", "id": "industry"},
+            {"name": "≤30D Net GEX ($B)", "id": "near30d_net_gex_b"},
+            {"name": "Peer %", "id": "peer_pct_industry_near30d"},
+            {"name": "Engine Exp", "id": "dominant_expiry"},
+            {"name": "Engine DTE", "id": "dominant_expiry_dte"},
+            {"name": "Engine %", "id": "engine_contribution_pct"},
+            {"name": "All Net GEX ($B)", "id": "all_net_gex_b"},
+        ],
+        data=[],
+        page_size=12,
+        sort_action="native",
+        style_table={
+            **TABLE_STYLE_TABLE,
+            "fontSize": "11px",
+            "maxHeight": "330px",
+            "overflowY": "auto",
+        },
+        style_cell={
+            **TABLE_STYLE_CELL,
+            "fontSize": "11px",
+            "padding": "4px 6px",
+            "textAlign": "center",
+            "height": "28px",
+            "lineHeight": "1.2",
+            "color": "#ffffff",
+            "backgroundColor": "transparent"
+        },
+        style_header={
+            **TABLE_STYLE_HEADER,
+            "fontSize": "10px",
+            "padding": "4px 6px",
+            "height": "25px",
+            "fontWeight": "bold",
+            "color": "#ffffff"
+        },
+        style_cell_conditional=[
+            {"if": {"column_id": "symbol"}, "width": "60px", "maxWidth": "60px"},
+            {"if": {"column_id": "sector"}, "width": "120px", "maxWidth": "160px", "textAlign": "left"},
+            {"if": {"column_id": "industry"}, "width": "170px", "maxWidth": "240px", "textAlign": "left"},
+            {"if": {"column_id": "peer_pct_industry_near30d"}, "width": "60px", "maxWidth": "60px"},
+            {"if": {"column_id": "dominant_expiry"}, "width": "85px", "maxWidth": "85px", "fontSize": "10px"},
+            {"if": {"column_id": "dominant_expiry_dte"}, "width": "70px", "maxWidth": "70px"},
+            {"if": {"column_id": "engine_contribution_pct"}, "width": "70px", "maxWidth": "70px"},
+        ],
+        style_data_conditional=[
+            {
+                "if": {"state": "active"},
+                "border": "1px solid #8A2BE2",
+                "outline": "none",
+                "backgroundColor": "transparent",
+            },
+            {
+                "if": {"state": "selected"},
+                "border": "1px solid #8A2BE2",
+                "outline": "none",
+                "backgroundColor": "transparent",
+            },
+            # Peer percentile highlight
+            {
+                "if": {"filter_query": "{peer_pct_industry_near30d} >= 90", "column_id": "peer_pct_industry_near30d"},
+                "backgroundColor": "rgba(39, 174, 96, 0.85)",
+                "color": "#ffffff",
+                "fontWeight": "bold",
+            },
+            {
+                "if": {"filter_query": "{peer_pct_industry_near30d} >= 75 && {peer_pct_industry_near30d} < 90", "column_id": "peer_pct_industry_near30d"},
+                "backgroundColor": "rgba(243, 156, 18, 0.85)",
+                "color": "#ffffff",
+                "fontWeight": "bold",
+            },
+        ],
+    ),
+], className="panel", style={"marginTop": "12px", "marginBottom": "12px"}),
+
 
     html.Div([
         # Left panel: filters + table
@@ -578,6 +832,28 @@ def update_gex_data(search_value: str, selected_month: str, selected_regime: str
         ""  # interpretation filter (could add later)
     )
     return df.to_dict("records")
+
+
+@dash.callback(
+    Output("gex-ticker-summary-table", "data"),
+    [Input("gex-search", "value"),
+     Input("gex-month-dropdown", "value"),
+     Input("gex-regime-dropdown", "value")]
+)
+def update_ticker_summary(search_value: str, selected_month: str, selected_regime: str) -> list:
+    """Update the ticker summary panel based on the same filters as the main table."""
+    df = load_gex_plays()
+    df = filter_data(
+        df,
+        search_value or "",
+        selected_month or "",
+        selected_regime or "ALL",
+        ""  # interpretation filter (reserved)
+    )
+    summary_df = build_ticker_summary(df, near_term_cutoff=30, half_life_days=21.0)
+    if summary_df is None or summary_df.empty:
+        return []
+    return summary_df.to_dict("records")
 
 
 @dash.callback(

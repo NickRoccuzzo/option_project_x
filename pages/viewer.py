@@ -142,6 +142,7 @@ def layout():
 def update_graph(n_submit, symbol, live_list):
     """
     Update the option chain graph based on user input.
+    Now always shows top 3 volume contracts automatically.
 
     Args:
         n_submit: Number of times Enter was pressed
@@ -162,22 +163,21 @@ def update_graph(n_submit, symbol, live_list):
         return placeholder_fig(msg), msg
 
     use_live = 'live' in (live_list or [])
-    show_unusual = True  # Always show unusual volume annotations
 
     logger.info(f"Viewer query: symbol={symbol}, use_live={use_live}")
 
     # Live query mode
     if use_live:
-        return _handle_live_query(symbol, show_unusual)
+        return _handle_live_query(symbol)
 
     # Check database first
     in_db = ticker_in_db(symbol)
 
     if in_db:
-        return _handle_db_query(symbol, show_unusual)
+        return _handle_db_query(symbol)
 
     # Not in DB - fall back to live
-    return _handle_fallback_query(symbol, show_unusual)
+    return _handle_fallback_query(symbol)
 
 
 def _sanitize_symbol(symbol) -> str:
@@ -208,46 +208,64 @@ def _sanitize_symbol(symbol) -> str:
     return symbol
 
 
-def _handle_live_query(symbol: str, show_unusual: bool) -> tuple:
+def _count_annotation_markers(fig) -> int:
+    """
+    Count the number of annotation markers in the figure.
+    These are marker-only traces with showlegend=False.
+    """
+    count = 0
+    for trace in fig.data:
+        # Check if it's a Scatter trace with markers and no legend
+        if hasattr(trace, 'mode') and hasattr(trace, 'showlegend'):
+            if trace.mode == 'markers' and not trace.showlegend:
+                count += 1
+    return count
+
+
+def _handle_live_query(symbol: str) -> tuple:
     """Handle live data query from yfinance."""
-    fig, error, _ = make_live_option_chain_figure(symbol, show_unusual=show_unusual)
+    fig, error, _ = make_live_option_chain_figure(symbol)
 
     if error:
         indicator = f"⚠️ Error fetching live data: {error}"
         return placeholder_fig(indicator), indicator
 
-    num_annotations = len(getattr(fig.layout, "annotations", []) or [])
-    flow_status = " (no unusual volume)" if num_annotations == 0 else f" ({num_annotations} events)"
-    indicator = f"📡 Showing LIVE data for {symbol}{flow_status}"
+    # Count annotations (top 3 volume contracts)
+    num_annotations = _count_annotation_markers(fig)
+    annotation_status = f" ({num_annotations} top contracts)" if num_annotations > 0 else ""
+    indicator = f"📡 Showing LIVE data for {symbol}{annotation_status}"
 
     return fig, indicator
 
 
-def _handle_db_query(symbol: str, show_unusual: bool) -> tuple:
+def _handle_db_query(symbol: str) -> tuple:
     """Handle cached database query."""
     try:
-        fig = make_option_chain_figure(symbol, show_unusual=show_unusual)
-        num_annotations = len(getattr(fig.layout, "annotations", []) or [])
-        flow_status = " (no unusual volume)" if num_annotations == 0 else f" ({num_annotations} events)"
-        indicator = f"💾 Showing cached data for {symbol}{flow_status}"
+        fig = make_option_chain_figure(symbol)
+
+        # Count annotations (top 3 volume contracts)
+        num_annotations = _count_annotation_markers(fig)
+        annotation_status = f" ({num_annotations} top contracts)" if num_annotations > 0 else ""
+        indicator = f"💾 Showing cached data for {symbol}{annotation_status}"
 
         return fig, indicator
     except Exception as e:
         logger.error(f"Database query failed for {symbol}: {e}")
         # Fall back to live on DB error
-        return _handle_fallback_query(symbol, show_unusual)
+        return _handle_fallback_query(symbol)
 
 
-def _handle_fallback_query(symbol: str, show_unusual: bool) -> tuple:
+def _handle_fallback_query(symbol: str) -> tuple:
     """Handle fallback to live query when not in database."""
-    fig, error, _ = make_live_option_chain_figure(symbol, show_unusual=show_unusual)
+    fig, error, _ = make_live_option_chain_figure(symbol)
 
     if error:
         indicator = f"⚠️ {symbol} not in database. Error fetching live: {error}"
         return placeholder_fig(indicator), indicator
 
-    num_annotations = len(getattr(fig.layout, "annotations", []) or [])
-    flow_status = " (no unusual volume)" if num_annotations == 0 else f" ({num_annotations} events)"
-    indicator = f"📡 {symbol} not in database → Showing LIVE data{flow_status}"
+    # Count annotations (top 3 volume contracts)
+    num_annotations = _count_annotation_markers(fig)
+    annotation_status = f" ({num_annotations} top contracts)" if num_annotations > 0 else ""
+    indicator = f"📡 {symbol} not in database → Showing LIVE data{annotation_status}"
 
     return fig, indicator
