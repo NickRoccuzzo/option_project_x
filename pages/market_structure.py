@@ -62,6 +62,7 @@ def format_month_display(yyyy_mm: str) -> str:
 def load_market_structure() -> pd.DataFrame:
     """
     Load market structure data from database.
+    Filters out near-term expirations (< 30 days) and low-liquidity pairings.
 
     Returns:
         DataFrame with formatted dates, normalized structure values,
@@ -71,21 +72,33 @@ def load_market_structure() -> pd.DataFrame:
         logger.warning(f"Database not found at {SQLITE_DB_PATH}")
         return pd.DataFrame()
 
+    # Minimum days to expiration for top plays
+    MIN_DTE_FOR_TOP_PLAYS = 30
+    # Minimum OI on either call or put side for valid pairing
+    MIN_SIDE_OI = 15000
+
     try:
         with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
             df = pd.read_sql_query(
-                """
+                f"""
                 SELECT
-                  ticker           AS symbol,
-                  expiration_date,
-                  structure,
-                  pct_diff,
-                  avg_oi,
-                  days_to_expiry,
-                  pairedness,
-                  final_score
-                FROM market_structure_report
-                ORDER BY final_score DESC
+                  ms.ticker           AS symbol,
+                  ms.expiration_date,
+                  ms.structure,
+                  ms.pct_diff,
+                  ms.avg_oi,
+                  ms.days_to_expiry,
+                  ms.pairedness,
+                  ms.final_score,
+                  oc.call_OI_sum,
+                  oc.put_OI_sum
+                FROM market_structure_report ms
+                LEFT JOIN option_chain oc 
+                  ON ms.ticker = oc.ticker 
+                  AND ms.expiration_date = oc.expiration_date
+                WHERE ms.days_to_expiry >= {MIN_DTE_FOR_TOP_PLAYS}
+                  AND (oc.call_OI_sum >= {MIN_SIDE_OI} OR oc.put_OI_sum >= {MIN_SIDE_OI})
+                ORDER BY ms.final_score DESC
                 """,
                 conn,
                 parse_dates=["expiration_date"]
@@ -117,6 +130,9 @@ def load_market_structure() -> pd.DataFrame:
     else:
         df["rank_numeric"] = 0
         df["final_rank"] = ""
+
+    # Drop the OI columns (we don't need to display them)
+    df = df.drop(columns=["call_OI_sum", "put_OI_sum"], errors="ignore")
 
     # Sort by rank
     df = df.sort_values("rank_numeric")

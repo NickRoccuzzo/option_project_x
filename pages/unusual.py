@@ -152,7 +152,7 @@ def layout():
 
                     value='',
 
-                    placeholder='Filter by tickerâ€¦',
+                    placeholder='Filter by ticker',
 
                     style={'marginBottom': '10px', 'width': '250px'}
 
