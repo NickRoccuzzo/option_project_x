@@ -128,28 +128,34 @@ def get_option_data(symbol):
     """
     conn = sqlite3.connect(SQLITE_DB_PATH)
     query = '''
-    SELECT
-      expiration_date,
-      call_strike_OI,
-      call_volume_OI,
-      call_OI_OI,
-      call_strike_OI_2nd,
-      call_OI_OI_2nd,
-      call_strike_OI_3rd,
-      call_OI_OI_3rd,
-      put_strike_OI,
-      put_volume_OI,
-      put_OI_OI,
-      put_strike_OI_2nd,
-      put_OI_OI_2nd,
-      put_strike_OI_3rd,
-      put_OI_OI_3rd,
-      call_OI_sum,
-      put_OI_sum
-    FROM option_chain
-    WHERE ticker = ?
-    ORDER BY expiration_date
-    '''
+        SELECT
+          expiration_date,
+          call_strike_OI,
+          call_volume_OI,
+          call_OI_OI,
+          call_premium_OI,
+          call_strike_OI_2nd,
+          call_OI_OI_2nd,
+          call_premium_OI_2nd,
+          call_strike_OI_3rd,
+          call_OI_OI_3rd,
+          call_premium_OI_3rd,
+          put_strike_OI,
+          put_volume_OI,
+          put_OI_OI,
+          put_premium_OI,
+          put_strike_OI_2nd,
+          put_OI_OI_2nd,
+          put_premium_OI_2nd,
+          put_strike_OI_3rd,
+          put_OI_OI_3rd,
+          put_premium_OI_3rd,
+          call_OI_sum,
+          put_OI_sum
+        FROM option_chain
+        WHERE ticker = ?
+        ORDER BY expiration_date
+        '''
     df = pd.read_sql_query(query, conn, params=[symbol])
     conn.close()
 
@@ -302,7 +308,8 @@ def make_option_chain_figure(
         symbol: str,
         show_unusual: bool = False,  # Deprecated parameter, kept for compatibility
         highlight_expiry: str | None = None,
-        highlight_structure: str | None = None
+        highlight_structure: str | None = None,
+        view_mode='oi'
 ) -> go.Figure:
     """
     Build and return the Plotly Figure for a given ticker.
@@ -686,116 +693,6 @@ def make_option_chain_figure(
     finalize_fig(fig)
     return fig
 
-
-def get_top_news(symbol: str) -> list[dict]:
-    """Return up to 10 news items for `symbol`."""
-    ticker = yf.Ticker(symbol)
-    try:
-        raw = ticker.get_news(count=10, tab="news") or []
-    except Exception:
-        raw = []
-
-    out = []
-    for art in raw[:10]:
-        c = art.get("content", {})
-        title = c.get("title", "—")
-        provider = c.get("provider", {}).get("displayName", "Unknown")
-        pubDate = c.get("pubDate")
-        date = (
-            pd.to_datetime(pubDate)
-            .strftime("%b %d, %Y %I:%M %p")
-            if pubDate else "Unknown date"
-        )
-        summary = c.get("summary") or c.get("description", "")
-        # robust link extraction
-        link = ""
-        click = c.get("clickThroughUrl")
-        if isinstance(click, dict):
-            link = click.get("url", "")
-        if not link:
-            link = c.get("previewUrl") or c.get("canonicalUrl", {}).get("url", "")
-
-        out.append({
-            "title": title,
-            "provider": provider,
-            "date": date,
-            "summary": summary,
-            "link": link
-        })
-    return out
-
-
-def get_insider_transactions(symbol: str) -> pd.DataFrame:
-    """
-    Return the latest insider transactions for `symbol`,
-    or an empty DF with the expected columns if none are available.
-    Drops the URL column, formats Value and Start Date.
-    """
-    cols = [
-        "Shares", "Value", "URL Text", "Insider",
-        "Position", "Transaction", "Start Date", "Ownership"
-    ]
-
-    # 1) Fetch or return an empty frame
-    try:
-        df = yf.Ticker(symbol).get_insider_transactions().copy()
-    except Exception:
-        return pd.DataFrame([], columns=cols)
-
-    # 2) If no rows, bail
-    if df.empty:
-        return pd.DataFrame([], columns=cols)
-
-    # 3) Drop the URL column
-    df = df.drop(columns=["URL Text"], errors="ignore")
-
-    # 4) Format the Value column as $x,xxx (skip NaNs)
-    if "Value" in df.columns:
-        df["Value"] = df["Value"].apply(
-            lambda x: f"${int(x):,}" if pd.notna(x) else ""
-        )
-
-    # 5) Strip off the time from Start Date
-    if "Start Date" in df.columns:
-        df["Start Date"] = pd.to_datetime(df["Start Date"]) \
-            .dt.strftime("%Y-%m-%d")
-
-    return df
-
-
-def get_institutional_holders(symbol: str) -> pd.DataFrame:
-    """
-    Return the top institutional holders for `symbol`,
-    or an empty DF with the expected columns if none are available.
-    Formats Value as a human-readable dollar amount.
-    """
-    cols = ["Report Date", "Holder", "Pct Held", "Shares", "Value", "Pct Change"]
-    try:
-        raw = yf.Ticker(symbol).get_institutional_holders().copy()
-    except Exception:
-        return pd.DataFrame([], columns=cols)
-
-    # if they didn't give us a Date Reported, bail
-    if "Date Reported" not in raw.columns:
-        return pd.DataFrame([], columns=cols)
-
-    df = raw.rename(columns={
-        "Date Reported": "Report Date",
-        "pctHeld": "Pct Held",
-        "pctChange": "Pct Change"
-    }).copy()
-
-    # already string-formatted date, but just in case:
-    df["Report Date"] = pd.to_datetime(df["Report Date"]) \
-        .dt.strftime("%Y-%m-%d")
-
-    # format money & pct/number columns
-    df["Value"] = df["Value"].astype(int).map("${:,}".format)
-    df["Shares"] = df["Shares"].astype(int).map("{:,}".format)
-    df["Pct Held"] = (df["Pct Held"] * 100).map("{:,.2f}%".format)
-    df["Pct Change"] = (df["Pct Change"] * 100).map("{:+.2f}%".format)
-
-    return df
 
 
 def strip_html(raw: str) -> str:

@@ -107,54 +107,98 @@ def pull_option_chain(ticker, expiration_date):
     # calls - get top 3 (NOW WITH IV)
     if not call_OI.empty:
         calls_sorted_by_OI = call_OI.sort_values('openInterest', ascending=False)
+
+        # Calculate premium for largest OI call: OI * lastPrice * 100
+        call_1st_last_price = float(calls_sorted_by_OI.iloc[0].lastPrice)
+        call_1st_premium = int(calls_sorted_by_OI.iloc[0].openInterest * call_1st_last_price * 100)
+
         call_contract_with_largest_OI = (
             calls_sorted_by_OI.iloc[0].strike,
             calls_sorted_by_OI.iloc[0].volume,
             calls_sorted_by_OI.iloc[0].openInterest,
-            calls_sorted_by_OI.iloc[0].impliedVolatility  # NEW
+            calls_sorted_by_OI.iloc[0].impliedVolatility,  # IV
+            call_1st_premium  # PREMIUM
         )
-        call_contract_with_2nd_largest_OI = (
-            calls_sorted_by_OI.iloc[1].strike,
-            calls_sorted_by_OI.iloc[1].volume,
-            calls_sorted_by_OI.iloc[1].openInterest,
-            calls_sorted_by_OI.iloc[1].impliedVolatility  # NEW
-        ) if len(calls_sorted_by_OI) > 1 else (None, 0.0, 0, 0.0)
-        call_contract_with_3rd_largest_OI = (
-            calls_sorted_by_OI.iloc[2].strike,
-            calls_sorted_by_OI.iloc[2].volume,
-            calls_sorted_by_OI.iloc[2].openInterest,
-            calls_sorted_by_OI.iloc[2].impliedVolatility  # NEW
-        ) if len(calls_sorted_by_OI) > 2 else (None, 0.0, 0, 0.0)
+
+        # Calculate premium for 2nd largest OI call
+        if len(calls_sorted_by_OI) > 1:
+            call_2nd_last_price = float(calls_sorted_by_OI.iloc[1].lastPrice)
+            call_2nd_premium = int(calls_sorted_by_OI.iloc[1].openInterest * call_2nd_last_price * 100)
+            call_contract_with_2nd_largest_OI = (
+                calls_sorted_by_OI.iloc[1].strike,
+                calls_sorted_by_OI.iloc[1].volume,
+                calls_sorted_by_OI.iloc[1].openInterest,
+                calls_sorted_by_OI.iloc[1].impliedVolatility,
+                call_2nd_premium
+            )
+        else:
+            call_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0, 0)
+
+        # Calculate premium for 3rd largest OI call
+        if len(calls_sorted_by_OI) > 2:
+            call_3rd_last_price = float(calls_sorted_by_OI.iloc[2].lastPrice)
+            call_3rd_premium = int(calls_sorted_by_OI.iloc[2].openInterest * call_3rd_last_price * 100)
+            call_contract_with_3rd_largest_OI = (
+                calls_sorted_by_OI.iloc[2].strike,
+                calls_sorted_by_OI.iloc[2].volume,
+                calls_sorted_by_OI.iloc[2].openInterest,
+                calls_sorted_by_OI.iloc[2].impliedVolatility,
+                call_3rd_premium
+            )
+        else:
+            call_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0, 0)
     else:
-        call_contract_with_largest_OI = (None, 0.0, 0, 0.0)
-        call_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0)
-        call_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0)
+        call_contract_with_largest_OI = (None, 0.0, 0, 0.0, 0)
+        call_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0, 0)
+        call_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0, 0)
 
     # puts - get top 3 (NOW WITH IV)
     if not put_OI.empty:
         put_options_sorted_by_OI = put_OI.sort_values('openInterest', ascending=False)
+
+        # Calculate premium for largest OI put: OI * lastPrice * 100
+        put_1st_last_price = float(put_options_sorted_by_OI.iloc[0].lastPrice)
+        put_1st_premium = int(put_options_sorted_by_OI.iloc[0].openInterest * put_1st_last_price * 100)
+
         put_contract_with_largest_OI = (
             put_options_sorted_by_OI.iloc[0].strike,
             put_options_sorted_by_OI.iloc[0].volume,
             put_options_sorted_by_OI.iloc[0].openInterest,
-            put_options_sorted_by_OI.iloc[0].impliedVolatility  # NEW
+            put_options_sorted_by_OI.iloc[0].impliedVolatility,  # IV
+            put_1st_premium  # PREMIUM
         )
-        put_contract_with_2nd_largest_OI = (
-            put_options_sorted_by_OI.iloc[1].strike,
-            put_options_sorted_by_OI.iloc[1].volume,
-            put_options_sorted_by_OI.iloc[1].openInterest,
-            put_options_sorted_by_OI.iloc[1].impliedVolatility  # NEW
-        ) if len(put_options_sorted_by_OI) > 1 else (None, 0.0, 0, 0.0)
-        put_contract_with_3rd_largest_OI = (
-            put_options_sorted_by_OI.iloc[2].strike,
-            put_options_sorted_by_OI.iloc[2].volume,
-            put_options_sorted_by_OI.iloc[2].openInterest,
-            put_options_sorted_by_OI.iloc[2].impliedVolatility  # NEW
-        ) if len(put_options_sorted_by_OI) > 2 else (None, 0.0, 0, 0.0)
+
+        # Calculate premium for 2nd largest OI put
+        if len(put_options_sorted_by_OI) > 1:
+            put_2nd_last_price = float(put_options_sorted_by_OI.iloc[1].lastPrice)
+            put_2nd_premium = int(put_options_sorted_by_OI.iloc[1].openInterest * put_2nd_last_price * 100)
+            put_contract_with_2nd_largest_OI = (
+                put_options_sorted_by_OI.iloc[1].strike,
+                put_options_sorted_by_OI.iloc[1].volume,
+                put_options_sorted_by_OI.iloc[1].openInterest,
+                put_options_sorted_by_OI.iloc[1].impliedVolatility,
+                put_2nd_premium
+            )
+        else:
+            put_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0, 0)
+
+        # Calculate premium for 3rd largest OI put
+        if len(put_options_sorted_by_OI) > 2:
+            put_3rd_last_price = float(put_options_sorted_by_OI.iloc[2].lastPrice)
+            put_3rd_premium = int(put_options_sorted_by_OI.iloc[2].openInterest * put_3rd_last_price * 100)
+            put_contract_with_3rd_largest_OI = (
+                put_options_sorted_by_OI.iloc[2].strike,
+                put_options_sorted_by_OI.iloc[2].volume,
+                put_options_sorted_by_OI.iloc[2].openInterest,
+                put_options_sorted_by_OI.iloc[2].impliedVolatility,
+                put_3rd_premium
+            )
+        else:
+            put_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0, 0)
     else:
-        put_contract_with_largest_OI = (None, 0.0, 0, 0.0)
-        put_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0)
-        put_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0)
+        put_contract_with_largest_OI = (None, 0.0, 0, 0.0, 0)
+        put_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0, 0)
+        put_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0, 0)
 
         # SUM of option chains 'openInterest'
     call_options_OI_sum = calls.openInterest.sum()
@@ -212,17 +256,18 @@ def pull_option_chain(ticker, expiration_date):
 
     # Small helper for converting data types (NOW HANDLES 4-TUPLES)
     def to_py_tuple(tup):
-        """Convert (strike, volume, OI, IV) into native Python types."""
-        strike, vol, oi, iv = tup
+        """Convert (strike, volume, OI, IV, premium) into native Python types."""
+        strike, vol, oi, iv, premium = tup
         # if there's literally no contract, give zeros
         if strike is None:
-            return (0.0, 0, 0, 0.0)
+            return (0.0, 0, 0, 0.0, 0)
         # otherwise convert normally
         return (
             float(strike),
             int(vol),
             int(oi),
-            float(iv)
+            float(iv),
+            int(premium)
         )
 
     # // FINAL DICTIONARY (NOW WITH IV):

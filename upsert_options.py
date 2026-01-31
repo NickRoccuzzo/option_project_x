@@ -41,6 +41,13 @@ option_chain = Table(
     Column("put_volume_OI_3rd", Integer),
     Column("put_OI_OI_3rd", Integer),
     Column("put_iv_OI_3rd", Float),  # NEW
+    # PREMIUM section
+    Column("call_premium_OI",     Integer),  # Premium for largest OI call
+    Column("call_premium_OI_2nd", Integer),  # Premium for 2nd largest OI call
+    Column("call_premium_OI_3rd", Integer),  # Premium for 3rd largest OI call
+    Column("put_premium_OI",     Integer),  # Premium for largest OI put
+    Column("put_premium_OI_2nd", Integer),  # Premium for 2nd largest OI put
+    Column("put_premium_OI_3rd", Integer),  # Premium for 3rd largest OI put
     # OI sums
     Column("call_OI_sum",    Integer),
     Column("put_OI_sum",     Integer),
@@ -157,6 +164,9 @@ def upsert_rows(rows):
                 "call_volume_OI_3rd": r["call_contract_with_3rd_largest_OI"][1],
                 "call_OI_OI_3rd":    r["call_contract_with_3rd_largest_OI"][2],
                 "call_iv_OI_3rd":    r["call_contract_with_3rd_largest_OI"][3],  # NEW
+                "call_premium_OI": r["call_contract_with_largest_OI"][4],  # Premium
+                "call_premium_OI_2nd": r["call_contract_with_2nd_largest_OI"][4],
+                "call_premium_OI_3rd": r["call_contract_with_3rd_largest_OI"][4],
                 "put_strike_OI":     r["put_contract_with_largest_OI"][0],
                 "put_volume_OI":     r["put_contract_with_largest_OI"][1],
                 "put_OI_OI":         r["put_contract_with_largest_OI"][2],
@@ -169,6 +179,9 @@ def upsert_rows(rows):
                 "put_volume_OI_3rd": r["put_contract_with_3rd_largest_OI"][1],
                 "put_OI_OI_3rd":     r["put_contract_with_3rd_largest_OI"][2],
                 "put_iv_OI_3rd":     r["put_contract_with_3rd_largest_OI"][3],  # NEW
+                "put_premium_OI": r["put_contract_with_largest_OI"][4],  # Premium
+                "put_premium_OI_2nd": r["put_contract_with_2nd_largest_OI"][4],
+                "put_premium_OI_3rd": r["put_contract_with_3rd_largest_OI"][4],
                 "call_OI_sum":       r["call_options_OI_sum"],
                 "put_OI_sum":        r["put_options_OI_sum"],
                 "call_strike_vol":   r["call_with_the_largest_volume"][0],
