@@ -211,32 +211,36 @@ def pull_option_chain(ticker, expiration_date):
     # calls
     if not valid_call_vol.empty:
         calls_sorted_by_volume = valid_call_vol.sort_values('volume', ascending=False).iloc[0]
+        call_last_price = float(calls_sorted_by_volume.lastPrice)
+        call_total_spent = int(call_last_price * 100 * calls_sorted_by_volume.volume)
+
         call_contract_with_largest_volume = (
             calls_sorted_by_volume.strike,
             calls_sorted_by_volume.volume,
             calls_sorted_by_volume.openInterest,
-            calls_sorted_by_volume.impliedVolatility  # NEW
+            calls_sorted_by_volume.impliedVolatility,
+            call_total_spent,  # <-- 5th element
         )
-        call_last_price = float(calls_sorted_by_volume.lastPrice)
-        call_total_spent = int(call_last_price * 100 * calls_sorted_by_volume.volume)
     else:
-        call_contract_with_largest_volume = (None, 0.0, 0, 0.0)
+        call_contract_with_largest_volume = (None, 0.0, 0, 0.0, 0)
         call_last_price = 0.0
         call_total_spent = 0
 
         # puts
     if not valid_put_vol.empty:
         puts_sorted_by_volume = valid_put_vol.sort_values('volume', ascending=False).iloc[0]
+        put_last_price = float(puts_sorted_by_volume.lastPrice)
+        put_total_spent = int(put_last_price * 100 * puts_sorted_by_volume.volume)
+
         put_contract_with_largest_volume = (
             puts_sorted_by_volume.strike,
             puts_sorted_by_volume.volume,
             puts_sorted_by_volume.openInterest,
-            puts_sorted_by_volume.impliedVolatility  # NEW
+            puts_sorted_by_volume.impliedVolatility,
+            put_total_spent,  # <-- 5th element
         )
-        put_last_price = float(puts_sorted_by_volume.lastPrice)
-        put_total_spent = int(put_last_price * 100 * puts_sorted_by_volume.volume)
     else:
-        put_contract_with_largest_volume = (None, 0.0, 0, 0.0)
+        put_contract_with_largest_volume = (None, 0.0, 0, 0.0, 0)
         put_last_price = 0.0
         put_total_spent = 0
 
@@ -256,18 +260,32 @@ def pull_option_chain(ticker, expiration_date):
 
     # Small helper for converting data types (NOW HANDLES 4-TUPLES)
     def to_py_tuple(tup):
-        """Convert (strike, volume, OI, IV, premium) into native Python types."""
-        strike, vol, oi, iv, premium = tup
-        # if there's literally no contract, give zeros
+        """
+        Convert into native Python types.
+        Accepts either:
+          (strike, volume, oi, iv) or
+          (strike, volume, oi, iv, premium)
+        """
+        if tup is None:
+            return (0.0, 0, 0, 0.0, 0)
+
+        if len(tup) == 4:
+            strike, vol, oi, iv = tup
+            premium = 0
+        elif len(tup) == 5:
+            strike, vol, oi, iv, premium = tup
+        else:
+            raise ValueError(f"Unexpected tuple length {len(tup)} for {tup!r}")
+
         if strike is None:
             return (0.0, 0, 0, 0.0, 0)
-        # otherwise convert normally
+
         return (
             float(strike),
-            int(vol),
-            int(oi),
-            float(iv),
-            int(premium)
+            int(vol or 0),
+            int(oi or 0),
+            float(iv or 0),
+            int(premium or 0),
         )
 
     # // FINAL DICTIONARY (NOW WITH IV):

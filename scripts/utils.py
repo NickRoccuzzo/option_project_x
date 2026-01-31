@@ -356,6 +356,25 @@ def make_option_chain_figure(
     df['put_strike_OI_2nd'] = replace_zeros_with_none(df['put_strike_OI_2nd'])
     df['put_strike_OI_3rd'] = replace_zeros_with_none(df['put_strike_OI_3rd'])
 
+    if view_mode == 'premium':
+        # Use premium for sizing in Premium View
+        call_data_1st = df['call_premium_OI']
+        call_data_2nd = df['call_premium_OI_2nd']
+        call_data_3rd = df['call_premium_OI_3rd']
+        put_data_1st = df['put_premium_OI']
+        put_data_2nd = df['put_premium_OI_2nd']
+        put_data_3rd = df['put_premium_OI_3rd']
+        y_axis_title = "Premium ($)"
+    else:
+        # Use OI for sizing in Open Interest View (default)
+        call_data_1st = df['call_OI_OI']
+        call_data_2nd = df['call_OI_OI_2nd']
+        call_data_3rd = df['call_OI_OI_3rd']
+        put_data_1st = df['put_OI_OI']
+        put_data_2nd = df['put_OI_OI_2nd']
+        put_data_3rd = df['put_OI_OI_3rd']
+        y_axis_title = "Strike"
+
     # Normalize for marker sizing (handle None values)
     call_oi_values = df['call_OI_OI'].fillna(0).values
     put_oi_values = df['put_OI_OI'].fillna(0).values
@@ -369,8 +388,37 @@ def make_option_chain_figure(
     else:
         call_norm = put_norm = np.zeros(len(df))
 
-    call_sizes = ThemeColors.SIZE_FLOOR + call_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
-    put_sizes = ThemeColors.SIZE_FLOOR + put_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
+    call_sizes = np.interp(
+        call_data_1st,
+        (call_data_1st.min(), call_data_1st.max()),
+        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
+    )
+    call_sizes_2nd = np.interp(
+        call_data_2nd,
+        (call_data_2nd.min(), call_data_2nd.max()),
+        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
+    )
+    call_sizes_3rd = np.interp(
+        call_data_3rd,
+        (call_data_3rd.min(), call_data_3rd.max()),
+        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
+    )
+
+    put_sizes = np.interp(
+        put_data_1st,
+        (put_data_1st.min(), put_data_1st.max()),
+        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
+    )
+    put_sizes_2nd = np.interp(
+        put_data_2nd,
+        (put_data_2nd.min(), put_data_2nd.max()),
+        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
+    )
+    put_sizes_3rd = np.interp(
+        put_data_3rd,
+        (put_data_3rd.min(), put_data_3rd.max()),
+        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
+    )
 
     # Normalize for SECONDARY marker sizing (2nd largest OI)
     call_oi_2nd_values = df['call_OI_OI_2nd'].fillna(0).values
@@ -419,7 +467,13 @@ def make_option_chain_figure(
                 line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
             ),
             customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
-            hovertemplate='CALL $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>',
+            hovertemplate=(
+                    'CALL $%{y:.2f}<br>'
+                    'Vol: %{customdata[0]}<br>'
+                    'OI: %{customdata[1]}<br>'
+                    'Premium: ' + df['call_premium_OI'].apply(lambda x: format_money_compact(x)) +
+                    '<extra></extra>'
+            ),
             connectgaps=True
         ),
         go.Scatter(
@@ -433,7 +487,13 @@ def make_option_chain_figure(
                 line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
             ),
             customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),
-            hovertemplate='PUT $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>',
+            hovertemplate=(
+                    'PUT $%{y:.2f}<br>'
+                    'Vol: %{customdata[0]}<br>'
+                    'OI: %{customdata[1]}<br>'
+                    'Premium: ' + df['put_premium_OI'].apply(lambda x: format_money_compact(x)) +
+                    '<extra></extra>'
+            ),
             connectgaps=True
         ),
         go.Bar(
@@ -461,7 +521,14 @@ def make_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_CALL_COLOR)
             ),
             opacity=0.5,
-            hovertemplate='2nd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_2nd'].astype(str) + '<extra></extra>',
+            hovertemplate=(
+                    '2nd CALL $%{y:.2f}<br>'
+                    'OI: ' + df['call_OI_OI_2nd'].astype(str) + '<br>'
+                                                                'Premium: ' + df['call_premium_OI_2nd'].apply(
+                lambda x: format_money_compact(x)) +
+                    '<extra></extra>'
+            ),
+
             connectgaps=True
         )
     )
@@ -479,7 +546,13 @@ def make_option_chain_figure(
                 line=dict(width=1.0, color=ThemeColors.LINE_CALL_COLOR)
             ),
             opacity=0.3,
-            hovertemplate='3rd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_3rd'].astype(str) + '<extra></extra>',
+            hovertemplate=(
+                    '3rd CALL $%{y:.2f}<br>'
+                    'OI: ' + df['call_OI_OI_3rd'].astype(str) + '<br>'
+                                                                'Premium: ' + df['call_premium_OI_3rd'].apply(
+                lambda x: format_money_compact(x)) +
+                    '<extra></extra>'
+            ),
             connectgaps=True
         )
     )
@@ -497,7 +570,13 @@ def make_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_PUT_COLOR)
             ),
             opacity=0.5,
-            hovertemplate='2nd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_2nd'].astype(str) + '<extra></extra>',
+            hovertemplate=(
+                    '2nd PUT $%{y:.2f}<br>'
+                    'OI: ' + df['put_OI_OI_2nd'].astype(str) + '<br>'
+                                                               'Premium: ' + df['put_premium_OI_2nd'].apply(
+                lambda x: format_money_compact(x)) +
+                    '<extra></extra>'
+            ),
             connectgaps=True
         )
     )
@@ -515,7 +594,13 @@ def make_option_chain_figure(
                 line=dict(width=1.0, color=ThemeColors.LINE_PUT_COLOR)
             ),
             opacity=0.3,
-            hovertemplate='3rd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_3rd'].astype(str) + '<extra></extra>',
+            hovertemplate=(
+                    '3rd PUT $%{y:.2f}<br>'
+                    'OI: ' + df['put_OI_OI_3rd'].astype(str) + '<br>'
+                                                               'Premium: ' + df['put_premium_OI_3rd'].apply(
+                lambda x: format_money_compact(x)) +
+                    '<extra></extra>'
+            ),
             connectgaps=True
         )
     )

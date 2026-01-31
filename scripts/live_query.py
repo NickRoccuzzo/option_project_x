@@ -62,9 +62,9 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
             calls = chain.calls.copy()
             puts = chain.puts.copy()
 
-            # Sanitize data
-            calls[['volume', 'openInterest']] = calls[['volume', 'openInterest']].fillna(0)
-            puts[['volume', 'openInterest']] = puts[['volume', 'openInterest']].fillna(0)
+            # Sanitize data (add lastPrice too)
+            calls[['volume', 'openInterest', 'lastPrice']] = calls[['volume', 'openInterest', 'lastPrice']].fillna(0)
+            puts[['volume', 'openInterest', 'lastPrice']] = puts[['volume', 'openInterest', 'lastPrice']].fillna(0)
 
             # Get top 3 OI contracts
             call_OI = calls[calls.openInterest > 0]
@@ -76,6 +76,16 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
                 call_strike_OI = float(calls_sorted.iloc[0].strike)
                 call_volume_OI = int(calls_sorted.iloc[0].volume)
                 call_OI_OI = int(calls_sorted.iloc[0].openInterest)
+                # Premiums for top 3 calls by OI
+                call_premium_OI = int(
+                    calls_sorted.iloc[0].openInterest * float(calls_sorted.iloc[0].lastPrice) * 100) if len(
+                    calls_sorted) > 0 else 0
+                call_premium_OI_2nd = int(
+                    calls_sorted.iloc[1].openInterest * float(calls_sorted.iloc[1].lastPrice) * 100) if len(
+                    calls_sorted) > 1 else 0
+                call_premium_OI_3rd = int(
+                    calls_sorted.iloc[2].openInterest * float(calls_sorted.iloc[2].lastPrice) * 100) if len(
+                    calls_sorted) > 2 else 0
 
                 call_strike_OI_2nd = float(calls_sorted.iloc[1].strike) if len(calls_sorted) > 1 else 0.0
                 call_OI_OI_2nd = int(calls_sorted.iloc[1].openInterest) if len(calls_sorted) > 1 else 0
@@ -92,6 +102,15 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
                 put_strike_OI = float(puts_sorted.iloc[0].strike)
                 put_volume_OI = int(puts_sorted.iloc[0].volume)
                 put_OI_OI = int(puts_sorted.iloc[0].openInterest)
+                put_premium_OI = int(
+                    puts_sorted.iloc[0].openInterest * float(puts_sorted.iloc[0].lastPrice) * 100) if len(
+                    puts_sorted) > 0 else 0
+                put_premium_OI_2nd = int(
+                    puts_sorted.iloc[1].openInterest * float(puts_sorted.iloc[1].lastPrice) * 100) if len(
+                    puts_sorted) > 1 else 0
+                put_premium_OI_3rd = int(
+                    puts_sorted.iloc[2].openInterest * float(puts_sorted.iloc[2].lastPrice) * 100) if len(
+                    puts_sorted) > 2 else 0
 
                 put_strike_OI_2nd = float(puts_sorted.iloc[1].strike) if len(puts_sorted) > 1 else 0.0
                 put_OI_OI_2nd = int(puts_sorted.iloc[1].openInterest) if len(puts_sorted) > 1 else 0
@@ -124,6 +143,12 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
                 'put_OI_OI_3rd': put_OI_OI_3rd,
                 'call_OI_sum': call_OI_sum,
                 'put_OI_sum': put_OI_sum,
+                'call_premium_OI': call_premium_OI,
+                'call_premium_OI_2nd': call_premium_OI_2nd,
+                'call_premium_OI_3rd': call_premium_OI_3rd,
+                'put_premium_OI': put_premium_OI,
+                'put_premium_OI_2nd': put_premium_OI_2nd,
+                'put_premium_OI_3rd': put_premium_OI_3rd,
             })
 
         except Exception as e:
@@ -336,9 +361,10 @@ def get_live_chain_summary(symbol: str) -> dict:
 
 def make_live_option_chain_figure(
         symbol: str,
-        show_unusual: bool = False,  # Deprecated parameter, kept for compatibility
+        show_unusual: bool = False,
         highlight_expiry: str | None = None,
-        highlight_structure: str | None = None
+        highlight_structure: str | None = None,
+        view_mode: str = "oi",   # <-- ADD THIS
 ):
     """
     Create an option chain figure using live data from yfinance.
@@ -393,57 +419,61 @@ def make_live_option_chain_figure(
         if col in df.columns:
             df[col] = replace_zeros_with_none(df[col])
 
-    # Normalize for PRIMARY marker sizing (handle NaN)
-    call_oi_values = df['call_OI_OI'].fillna(0).values
-    put_oi_values = df['put_OI_OI'].fillna(0).values
-    all_oi = np.concatenate([call_oi_values, put_oi_values])
+    view_mode = (view_mode or "oi").strip().lower()
+    if view_mode not in ("oi", "premium"):
+        view_mode = "oi"
 
-    if all_oi.size and all_oi.max() > 0:
-        mi, ma = all_oi.min(), all_oi.max()
-        norm = np.ones_like(all_oi) if ma == mi else (all_oi - mi) / (ma - mi)
-        half = len(df)
-        call_norm, put_norm = norm[:half], norm[half:]
+    # Choose the sizing series (match utils.make_option_chain_figure)
+    if view_mode == "premium":
+        call_data_1st = df["call_premium_OI"].fillna(0)
+        call_data_2nd = df["call_premium_OI_2nd"].fillna(0)
+        call_data_3rd = df["call_premium_OI_3rd"].fillna(0)
+
+        put_data_1st = df["put_premium_OI"].fillna(0)
+        put_data_2nd = df["put_premium_OI_2nd"].fillna(0)
+        put_data_3rd = df["put_premium_OI_3rd"].fillna(0)
     else:
-        call_norm = put_norm = np.zeros(len(df))
+        call_data_1st = df["call_OI_OI"].fillna(0)
+        call_data_2nd = df["call_OI_OI_2nd"].fillna(0)
+        call_data_3rd = df["call_OI_OI_3rd"].fillna(0)
 
-    call_sizes = ThemeColors.SIZE_FLOOR + call_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
-    put_sizes = ThemeColors.SIZE_FLOOR + put_norm * (ThemeColors.SIZE_PEAK - ThemeColors.SIZE_FLOOR)
+        put_data_1st = df["put_OI_OI"].fillna(0)
+        put_data_2nd = df["put_OI_OI_2nd"].fillna(0)
+        put_data_3rd = df["put_OI_OI_3rd"].fillna(0)
 
-    # Normalize for SECONDARY marker sizing (2nd largest OI)
-    call_oi_2nd_values = df['call_OI_OI_2nd'].fillna(0).values
-    put_oi_2nd_values = df['put_OI_OI_2nd'].fillna(0).values
-    all_oi_2nd = np.concatenate([call_oi_2nd_values, put_oi_2nd_values])
+    # Marker sizes (same approach as utils.py)
+    call_sizes = np.interp(
+        call_data_1st,
+        (call_data_1st.min(), call_data_1st.max()),
+        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
+    )
+    call_sizes_2nd = np.interp(
+        call_data_2nd,
+        (call_data_2nd.min(), call_data_2nd.max()),
+        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
+    )
+    call_sizes_3rd = np.interp(
+        call_data_3rd,
+        (call_data_3rd.min(), call_data_3rd.max()),
+        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
+    )
 
-    if all_oi_2nd.size and all_oi_2nd.max() > 0:
-        mi2, ma2 = all_oi_2nd.min(), all_oi_2nd.max()
-        norm2 = np.ones_like(all_oi_2nd) if ma2 == mi2 else (all_oi_2nd - mi2) / (ma2 - mi2)
-        half = len(df)
-        call_norm_2nd, put_norm_2nd = norm2[:half], norm2[half:]
-    else:
-        call_norm_2nd = put_norm_2nd = np.zeros(len(df))
+    put_sizes = np.interp(
+        put_data_1st,
+        (put_data_1st.min(), put_data_1st.max()),
+        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
+    )
+    put_sizes_2nd = np.interp(
+        put_data_2nd,
+        (put_data_2nd.min(), put_data_2nd.max()),
+        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
+    )
+    put_sizes_3rd = np.interp(
+        put_data_3rd,
+        (put_data_3rd.min(), put_data_3rd.max()),
+        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
+    )
 
-    call_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + call_norm_2nd * (
-            ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
-    put_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + put_norm_2nd * (
-            ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
-
-    # Normalize for TERTIARY marker sizing (3rd largest OI)
-    call_oi_3rd_values = df['call_OI_OI_3rd'].fillna(0).values
-    put_oi_3rd_values = df['put_OI_OI_3rd'].fillna(0).values
-    all_oi_3rd = np.concatenate([call_oi_3rd_values, put_oi_3rd_values])
-
-    if all_oi_3rd.size and all_oi_3rd.max() > 0:
-        mi3, ma3 = all_oi_3rd.min(), all_oi_3rd.max()
-        norm3 = np.ones_like(all_oi_3rd) if ma3 == mi3 else (all_oi_3rd - mi3) / (ma3 - mi3)
-        half = len(df)
-        call_norm_3rd, put_norm_3rd = norm3[:half], norm3[half:]
-    else:
-        call_norm_3rd = put_norm_3rd = np.zeros(len(df))
-
-    call_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + call_norm_3rd * (
-            ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
-    put_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + put_norm_3rd * (
-            ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
 
     # Build traces with PRIMARY markers (connectgaps=True skips None values)
     fig = go.Figure([
@@ -458,7 +488,13 @@ def make_live_option_chain_figure(
                 line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
             ),
             customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
-            hovertemplate='CALL $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>',
+            hovertemplate=(
+                    'CALL $%{y:.2f}<br>'
+                    'Vol: %{customdata[0]}<br>'
+                    'OI: %{customdata[1]}<br>'
+                    'Premium: ' + df['call_premium_OI'].apply(lambda x: format_money_compact(float(x))) +
+                    '<extra></extra>'
+            ),
             connectgaps=True
         ),
         go.Scatter(
@@ -472,7 +508,13 @@ def make_live_option_chain_figure(
                 line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
             ),
             customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),
-            hovertemplate='PUT $%{y:.2f}<br>Vol: %{customdata[0]}<br>OI: %{customdata[1]}<extra></extra>',
+            hovertemplate=(
+                    'PUT $%{y:.2f}<br>'
+                    'Vol: %{customdata[0]}<br>'
+                    'OI: %{customdata[1]}<br>'
+                    'Premium: ' + df['put_premium_OI'].apply(lambda x: format_money_compact(float(x))) +
+                    '<extra></extra>'
+            ),
             connectgaps=True
         ),
         go.Bar(
