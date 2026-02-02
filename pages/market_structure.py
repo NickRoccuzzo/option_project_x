@@ -41,16 +41,6 @@ MONTH_NAMES = {
 def format_month_display(yyyy_mm: str) -> str:
     """
     Convert YYYY-MM format to readable month name format.
-
-    Args:
-        yyyy_mm: Date string in YYYY-MM format
-
-    Returns:
-        Formatted string like "Mar 2026" or original if parsing fails
-
-    Examples:
-        >>> format_month_display("2026-03")
-        'Mar 2026'
     """
     try:
         year, month = yyyy_mm.split('-')
@@ -59,14 +49,13 @@ def format_month_display(yyyy_mm: str) -> str:
         return str(yyyy_mm)
 
 
-def load_market_structure() -> pd.DataFrame:
+def load_market_structure(rank_mode: str = "oi") -> pd.DataFrame:
     """
     Load market structure data from database.
-    Filters out near-term expirations (< 30 days) and low-liquidity pairings.
 
-    Returns:
-        DataFrame with formatted dates, normalized structure values,
-        and computed ranks. Returns empty DataFrame if database unavailable.
+    rank_mode:
+      - "oi"      => rank by existing ms.final_score, with volume wrinkle applied
+      - "premium" => rank using premium-based score (same structure rules) + volume wrinkle
     """
     if not SQLITE_DB_PATH.exists():
         logger.warning(f"Database not found at {SQLITE_DB_PATH}")
@@ -76,6 +65,10 @@ def load_market_structure() -> pd.DataFrame:
     MIN_DTE_FOR_TOP_PLAYS = 30
     # Minimum OI on either call or put side for valid pairing
     MIN_SIDE_OI = 15000
+
+    rank_mode = (rank_mode or "oi").strip().lower()
+    if rank_mode not in ("oi", "premium"):
+        rank_mode = "oi"
 
     try:
         with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
@@ -90,15 +83,30 @@ def load_market_structure() -> pd.DataFrame:
                   ms.days_to_expiry,
                   ms.pairedness,
                   ms.final_score,
+
                   oc.call_OI_sum,
-                  oc.put_OI_sum
+                  oc.put_OI_sum,
+
+                  -- top OI strikes (used for above/below spot logic)
+                  oc.call_strike_OI,
+                  oc.put_strike_OI,
+
+                  -- wrinkle: volumes for top OI strikes
+                  oc.call_volume_OI,
+                  oc.put_volume_OI,
+
+                  -- premium at top OI strikes (already stored)
+                  oc.call_premium_OI,
+                  oc.put_premium_OI,
+
+                  -- spot price stored at ingest time
+                  oc.spot_price
                 FROM market_structure_report ms
-                LEFT JOIN option_chain oc 
-                  ON ms.ticker = oc.ticker 
+                LEFT JOIN option_chain oc
+                  ON ms.ticker = oc.ticker
                   AND ms.expiration_date = oc.expiration_date
                 WHERE ms.days_to_expiry >= {MIN_DTE_FOR_TOP_PLAYS}
                   AND (oc.call_OI_sum >= {MIN_SIDE_OI} OR oc.put_OI_sum >= {MIN_SIDE_OI})
-                ORDER BY ms.final_score DESC
                 """,
                 conn,
                 parse_dates=["expiration_date"]
@@ -121,21 +129,89 @@ def load_market_structure() -> pd.DataFrame:
         .str.upper()
     )
 
+    # -----------------------------
+    # Above/Below Spot Structure (for BOTH modes)
+    # -----------------------------
+    # Your rule:
+    # - Both call & put strikes ABOVE spot => bullish
+    # - Both call & put strikes BELOW spot => bearish
+    # - Otherwise keep base ms.structure
+    spot_ok = df["spot_price"].notna() & (df["spot_price"] > 0)
+
+    call_above = spot_ok & (df["call_strike_OI"] > df["spot_price"])
+    put_above = spot_ok & (df["put_strike_OI"] > df["spot_price"])
+
+    both_above = call_above & put_above
+    both_below = spot_ok & (~call_above) & (~put_above)
+
+    df.loc[both_above, "structure"] = "BULLISH"
+    df.loc[both_below, "structure"] = "BEARISH"
+
+    # -----------------------------
+    # Volume wrinkle (applies to BOTH ranking systems)
+    # “Large call_volume AND put_volume” boosts score IF both strikes are on same side of spot
+    # -----------------------------
+    call_vol = df["call_volume_OI"].fillna(0).astype(float)
+    put_vol = df["put_volume_OI"].fillna(0).astype(float)
+
+    # geometric mean rewards “both are large”
+    vol_metric = (call_vol * put_vol) ** 0.5
+    vol_rank = vol_metric.rank(pct=True).fillna(0.0)
+
+    apply_vol_bonus = both_above | both_below
+    vol_boost = 0.25 * vol_rank.where(apply_vol_bonus, 0.0)  # up to +25%
+
+    # -----------------------------
+    # Rank score selection
+    # -----------------------------
+    if rank_mode == "oi":
+        # Preserve base report score but apply volume wrinkle for ranking
+        score_for_rank = df["final_score"].fillna(0) * (1.0 + vol_boost)
+
+    else:
+        # Premium-based ranking using same structural rules:
+        # base = abs(pct_diff) * avg_premium * (1 + dte/365) * (1 + pairedness)
+        call_prem = df["call_premium_OI"].fillna(0).astype(float)
+        put_prem = df["put_premium_OI"].fillna(0).astype(float)
+        avg_prem = (call_prem + put_prem) / 2.0
+
+        base = (
+            df["pct_diff"].abs().fillna(0)
+            * avg_prem
+            * (1.0 + df["days_to_expiry"].fillna(0) / 365.0)
+            * (1.0 + df["pairedness"].fillna(0))
+        )
+
+        # "Especially" boosts:
+        # - bullish (both_above): large PUT premium above spot => more bullish
+        # - bearish (both_below): large CALL premium below spot => more bearish
+        inv_metric = (
+            put_prem.where(both_above, 0.0) +
+            call_prem.where(both_below, 0.0)
+        )
+        inv_rank = inv_metric.rank(pct=True).fillna(0.0)
+        inv_boost = 0.35 * inv_rank  # up to +35%
+
+        score_for_rank = base * (1.0 + vol_boost) * (1.0 + inv_boost)
+
     # Compute ranks
     total_n = len(df)
     if total_n > 0:
-        ranks = df["final_score"].rank(ascending=False, method="dense").astype(int)
+        ranks = score_for_rank.rank(ascending=False, method="dense").astype(int)
         df["rank_numeric"] = ranks
         df["final_rank"] = ranks.astype(str) + f"/{total_n}"
     else:
         df["rank_numeric"] = 0
         df["final_rank"] = ""
 
-    # Drop the OI columns (we don't need to display them)
-    df = df.drop(columns=["call_OI_sum", "put_OI_sum"], errors="ignore")
-
     # Sort by rank
     df = df.sort_values("rank_numeric")
+
+    # Keep for debugging (hidden in table)
+    df["score_for_rank"] = score_for_rank.round(2)
+
+    # Drop join-only OI columns (not displayed)
+    df = df.drop(columns=["call_OI_sum", "put_OI_sum"], errors="ignore")
 
     return df
 
@@ -143,27 +219,17 @@ def load_market_structure() -> pd.DataFrame:
 def get_month_options(df: pd.DataFrame, search_term: str = "") -> list:
     """
     Generate dropdown options for month filtering with counts.
-
-    Args:
-        df: Market structure DataFrame
-        search_term: Optional search term to filter tickers
-
-    Returns:
-        List of dicts with 'label' and 'value' keys for dropdown
     """
     if df.empty:
         return []
 
-    # Apply search filter if provided
     if search_term:
         term = search_term.strip().upper()
         df = df[df["symbol"].str.upper().str.contains(term, na=False)]
 
-    # Extract YYYY-MM from expiration dates
     df["expiry_month"] = df["expiration_date"].str[:7]
     months = sorted(df["expiry_month"].dropna().unique())
 
-    # Build options with readable names and counts
     options = []
     for month in months:
         count = len(df[df['expiry_month'] == month])
@@ -179,30 +245,19 @@ def get_month_options(df: pd.DataFrame, search_term: str = "") -> list:
 def filter_data(df: pd.DataFrame, search_term: str = "", selected_month: str = "") -> pd.DataFrame:
     """
     Apply search and month filters to DataFrame.
-
-    Args:
-        df: Market structure DataFrame
-        search_term: Ticker search string
-        selected_month: Month filter in YYYY-MM format
-
-    Returns:
-        Filtered DataFrame sorted by rank
     """
     if df.empty:
         return df
 
-    # Search filter
     if search_term:
         term = search_term.strip().upper()
         df = df[df["symbol"].str.upper().str.contains(term, na=False)]
 
-    # Month filter
     if selected_month:
         df["expiry_month"] = df["expiration_date"].str[:7]
         df = df[df["expiry_month"] == selected_month]
         df = df.drop(columns=["expiry_month"], errors="ignore")
 
-    # Always sort by rank
     return df.sort_values("rank_numeric")
 
 
@@ -221,6 +276,17 @@ layout = html.Div([
             "borderRadius": "4px",
             "border": "1px solid rgba(52, 152, 219, 0.2)"
         }
+    ),
+
+    # Rank mode tabs
+    dcc.Tabs(
+        id="ms-rank-tabs",
+        value="oi",
+        children=[
+            dcc.Tab(label="OI Ranking", value="oi"),
+            dcc.Tab(label="Premium Ranking", value="premium"),
+        ],
+        style={"marginBottom": "10px"}
     ),
 
     html.Div([
@@ -313,7 +379,7 @@ layout = html.Div([
                 data=[],
                 page_size=25,
                 sort_action="native",
-                hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score", "rank_numeric"],
+                hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score", "rank_numeric", "score_for_rank"],
                 style_table={
                     **TABLE_STYLE_TABLE,
                     "fontSize": "11px"
@@ -325,7 +391,7 @@ layout = html.Div([
                     "textAlign": "center",
                     "height": "28px",
                     "lineHeight": "1.2",
-                    "color": "#ffffff",  # White text for all cells
+                    "color": "#ffffff",
                     "backgroundColor": "transparent"
                 },
                 style_cell_conditional=[
@@ -341,10 +407,9 @@ layout = html.Div([
                     "padding": "4px 6px",
                     "height": "25px",
                     "fontWeight": "bold",
-                    "color": "#ffffff"  # White text for headers
+                    "color": "#ffffff"
                 },
                 style_data_conditional=[
-                    # Active/selected states (non-destructive)
                     {
                         "if": {"state": "active"},
                         "border": "1px solid #8A2BE2",
@@ -357,14 +422,11 @@ layout = html.Div([
                         "outline": "none",
                         "backgroundColor": "transparent",
                     },
-                    # Remove the golden row highlights - keep cells clean
-                    # Reset for structure column BEFORE applying colors
                     {
                         "if": {"column_id": "structure"},
                         "backgroundColor": "transparent",
-                        "color": "#ffffff"  # Default white for structure column
+                        "color": "#ffffff"
                     },
-                    # Theme BULLISH/BEARISH colors (must be last)
                     {
                         "if": {"filter_query": '{structure} = "BULLISH"', "column_id": "structure"},
                         "backgroundColor": "#32a852",
@@ -414,39 +476,22 @@ layout = html.Div([
 
 @dash.callback(
     Output("ms-month-dropdown", "options"),
-    Input("ms-search", "value")
+    [Input("ms-search", "value"),
+     Input("ms-rank-tabs", "value")]
 )
-def populate_month_dropdown(search_value: str) -> list:
-    """
-    Populate month dropdown with available months and counts.
-
-    Args:
-        search_value: Current search filter value
-
-    Returns:
-        List of dropdown options with readable month names and counts
-    """
-    df = load_market_structure()
+def populate_month_dropdown(search_value: str, rank_mode: str) -> list:
+    df = load_market_structure(rank_mode=rank_mode)
     return get_month_options(df, search_value or "")
 
 
 @dash.callback(
     Output("ms-table", "data"),
     [Input("ms-search", "value"),
-     Input("ms-month-dropdown", "value")]
+     Input("ms-month-dropdown", "value"),
+     Input("ms-rank-tabs", "value")]
 )
-def update_ms_data(search_value: str, selected_month: str) -> list:
-    """
-    Update table data based on filters.
-
-    Args:
-        search_value: Ticker search string
-        selected_month: Selected month in YYYY-MM format
-
-    Returns:
-        List of dicts representing filtered table rows
-    """
-    df = load_market_structure()
+def update_ms_data(search_value: str, selected_month: str, rank_mode: str) -> list:
+    df = load_market_structure(rank_mode=rank_mode)
     df = filter_data(df, search_value or "", selected_month or "")
     return df.to_dict("records")
 
@@ -454,37 +499,23 @@ def update_ms_data(search_value: str, selected_month: str) -> list:
 @dash.callback(
     Output("ms-preview-graph", "figure"),
     [Input("ms-table", "active_cell"),
-     Input("ms-table", "data")],
+     Input("ms-table", "data"),
+     Input("ms-rank-tabs", "value")],
     [State("ms-table", "page_current"),
      State("ms-table", "page_size")],
     prevent_initial_call=True
 )
-def update_preview(active_cell: dict, rows: list, page_current: int, page_size: int):
-    """
-    Update preview graph when a row is clicked.
-
-    Args:
-        active_cell: Dict with 'row' key indicating clicked cell
-        rows: Current table data
-        page_current: Current page number (0-indexed)
-        page_size: Number of rows per page
-
-    Returns:
-        Plotly figure with highlighted expiration date
-    """
+def update_preview(active_cell: dict, rows: list, rank_mode: str, page_current: int, page_size: int):
     if not active_cell or not rows:
         return placeholder_fig("Select a ticker on the left")
 
-    # Calculate absolute row index
     page_current = page_current or 0
     page_size = page_size or 25
     abs_idx = page_current * page_size + active_cell.get("row", 0)
 
-    # Validate index
     if abs_idx < 0 or abs_idx >= len(rows):
         return placeholder_fig("Select a ticker on the left")
 
-    # Extract row data
     row_data = rows[abs_idx]
     symbol = row_data.get("symbol")
     expiration_date = row_data.get("expiration_date")
@@ -494,15 +525,16 @@ def update_preview(active_cell: dict, rows: list, page_current: int, page_size: 
         return placeholder_fig("Select a ticker on the left")
 
     try:
-        # Build figure with structure-aware highlighting
+        view_mode = "premium" if (rank_mode == "premium") else "oi"
+
         fig = make_option_chain_figure(
             symbol=symbol,
             show_unusual=True,
             highlight_expiry=expiration_date,
-            highlight_structure=highlight_structure
+            highlight_structure=highlight_structure,
+            view_mode=view_mode
         )
 
-        # Force fresh autoscale (prevents sticky zoom)
         fig.update_layout(uirevision=None, autosize=True)
         fig.update_xaxes(autorange=True)
         fig.update_yaxes(autorange=True)

@@ -313,11 +313,11 @@ def pull_option_chain(ticker, expiration_date):
         "call_total_spent": call_total_spent,
         "put_last_price": put_last_price,
         "put_total_spent": put_total_spent,
-        # Store raw dataframes for GEX processing
+        # Store raw dataframes for GEX processing   # REMOVE THESE #
         "_calls_df": calls,
         "_puts_df": puts,
     }
-
+            ##########################################################
     return result
 
 
@@ -354,7 +354,6 @@ def already_done_tickers():
 # expose for orchestrator
 options_dictionary = []
 unusual_volume_report = []
-gex_report_list = []  # NEW
 
 done = already_done_tickers()
 all_symbols = {info["symbol"] for info in all_tickers}
@@ -390,7 +389,6 @@ for info in all_tickers:
 
     rows_this_ticker = []
     unusual_this_ticker = []
-    gex_this_ticker = []  # NEW
 
     # 1) pull every expiration
     for exp in expirations:
@@ -402,7 +400,8 @@ for info in all_tickers:
         row.update({
             "ticker": sym,
             "sector": info["sector"],
-            "industry": info["industry"]
+            "industry": info["industry"],
+            "spot_price": float(spot_price),
         })
         rows_this_ticker.append(row)
 
@@ -434,33 +433,12 @@ for info in all_tickers:
                 "total_spent": row["put_total_spent"],
             })
 
-        # 3) NEW: Calculate GEX for this expiration
-        try:
-            from scripts.GEX_model import process_ticker_gex_from_dataframes
 
-            gex_data = process_ticker_gex_from_dataframes(
-                ticker_symbol=sym,
-                calls_df=row["_calls_df"],
-                puts_df=row["_puts_df"],
-                spot_price=spot_price,
-                expiration_date=exp
-            )
-
-            # Add metadata
-            gex_data.update({
-                "sector": info["sector"],
-                "industry": info["industry"]
-            })
-
-            gex_this_ticker.append(gex_data)
-
-        except Exception as e:
-            logger.error(f"GEX calculation failed for {sym} @ {exp}: {e}", exc_info=True)
 
     # 4) keep for in‑memory lists
     options_dictionary.extend(rows_this_ticker)
     unusual_volume_report.extend(unusual_this_ticker)
-    gex_report_list.extend(gex_this_ticker)  # NEW
+
 
     # 5) write as you go (survives crashes mid‑run)
     if rows_this_ticker:
@@ -471,10 +449,7 @@ for info in all_tickers:
         from upsert_options import upsert_unusual_report
 
         upsert_unusual_report(unusual_this_ticker)
-    if gex_this_ticker:  # NEW
-        from upsert_options import upsert_gex_report
 
-        upsert_gex_report(gex_this_ticker)
 
     # ─── compute & upsert Market Structure for this ticker ───
     from upsert_options import upsert_market_structure
@@ -565,27 +540,7 @@ for info in all_tickers:
 
         upsert_market_structure([ms_row])
 
-        # ─── NEW: Combine Market Structure + GEX → Ranked Plays ───
-        # Find matching GEX data for this expiration
-        matching_gex = [g for g in gex_this_ticker if g["expiration_date"] == ms_row["expiration_date"]]
-
-        if matching_gex:
-            from scripts.GEX_model import calculate_gex_score
-            from upsert_options import upsert_gex_ranked_plays
-
-            gex_scored = calculate_gex_score(
-                gex_data=matching_gex[0],
-                market_structure_data={
-                    'max_call_strike': top["max_call_strike"].iloc[0],
-                    'max_put_strike': top["max_put_strike"].iloc[0],
-                    'final_score': ms_row["final_score"],
-                    'avg_oi': ms_row["avg_oi"],
-                    'structure': ms_row["structure"],
-                }
-            )
-
-            upsert_gex_ranked_plays([gex_scored])
 
     logger.info(
-        f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual / {len(gex_this_ticker)} GEX")
+        f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual")
     time.sleep(0.72)
