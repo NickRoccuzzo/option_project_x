@@ -375,84 +375,53 @@ def make_option_chain_figure(
         put_data_3rd = df['put_OI_OI_3rd']
         y_axis_title = "Strike"
 
-    # Normalize for marker sizing (handle None values)
-    call_oi_values = df['call_OI_OI'].fillna(0).values
-    put_oi_values = df['put_OI_OI'].fillna(0).values
-    all_oi = np.concatenate([call_oi_values, put_oi_values])
+    def _pair_sizes(call_series, put_series, floor: float, peak: float):
+        call_vals = pd.to_numeric(call_series, errors="coerce").fillna(0).astype(float).values
+        put_vals = pd.to_numeric(put_series, errors="coerce").fillna(0).astype(float).values
 
-    if all_oi.size and all_oi.max() > 0:
-        mi, ma = all_oi.min(), all_oi.max()
-        norm = np.ones_like(all_oi) if ma == mi else (all_oi - mi) / (ma - mi)
-        half = len(df)
-        call_norm, put_norm = norm[:half], norm[half:]
-    else:
-        call_norm = put_norm = np.zeros(len(df))
+        all_vals = np.concatenate([call_vals, put_vals])
 
-    call_sizes = np.interp(
-        call_data_1st,
-        (call_data_1st.min(), call_data_1st.max()),
-        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
-    )
-    call_sizes_2nd = np.interp(
-        call_data_2nd,
-        (call_data_2nd.min(), call_data_2nd.max()),
-        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
-    )
-    call_sizes_3rd = np.interp(
-        call_data_3rd,
-        (call_data_3rd.min(), call_data_3rd.max()),
-        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
-    )
+        # If everything is zero/empty, just return floor sizes
+        if all_vals.size == 0 or np.nanmax(all_vals) <= 0:
+            return (
+                np.full(len(call_vals), floor, dtype=float),
+                np.full(len(put_vals), floor, dtype=float),
+            )
 
-    put_sizes = np.interp(
-        put_data_1st,
-        (put_data_1st.min(), put_data_1st.max()),
-        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
-    )
-    put_sizes_2nd = np.interp(
-        put_data_2nd,
-        (put_data_2nd.min(), put_data_2nd.max()),
-        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
-    )
-    put_sizes_3rd = np.interp(
-        put_data_3rd,
-        (put_data_3rd.min(), put_data_3rd.max()),
-        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
+        mi = float(np.nanmin(all_vals))
+        ma = float(np.nanmax(all_vals))
+
+        if ma == mi:
+            # everything identical but non-zero => treat as "maxed"
+            call_norm = np.ones(len(call_vals), dtype=float)
+            put_norm = np.ones(len(put_vals), dtype=float)
+        else:
+            norm = (all_vals - mi) / (ma - mi)
+            half = len(call_vals)
+            call_norm = norm[:half]
+            put_norm = norm[half:]
+
+        call_sizes = floor + call_norm * (peak - floor)
+        put_sizes = floor + put_norm * (peak - floor)
+        return call_sizes, put_sizes
+
+    # PRIMARY
+    call_sizes, put_sizes = _pair_sizes(
+        call_data_1st, put_data_1st,
+        ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK
     )
 
-    # Normalize for SECONDARY marker sizing (2nd largest OI)
-    call_oi_2nd_values = df['call_OI_OI_2nd'].fillna(0).values
-    put_oi_2nd_values = df['put_OI_OI_2nd'].fillna(0).values
-    all_oi_2nd = np.concatenate([call_oi_2nd_values, put_oi_2nd_values])
+    # SECONDARY
+    call_sizes_2nd, put_sizes_2nd = _pair_sizes(
+        call_data_2nd, put_data_2nd,
+        ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND
+    )
 
-    if all_oi_2nd.size and all_oi_2nd.max() > 0:
-        mi2, ma2 = all_oi_2nd.min(), all_oi_2nd.max()
-        norm2 = np.ones_like(all_oi_2nd) if ma2 == mi2 else (all_oi_2nd - mi2) / (ma2 - mi2)
-        half = len(df)
-        call_norm_2nd, put_norm_2nd = norm2[:half], norm2[half:]
-    else:
-        call_norm_2nd = put_norm_2nd = np.zeros(len(df))
-
-    call_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + call_norm_2nd * (
-            ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
-    put_sizes_2nd = ThemeColors.SIZE_FLOOR_2ND + put_norm_2nd * (ThemeColors.SIZE_PEAK_2ND - ThemeColors.SIZE_FLOOR_2ND)
-
-    # Normalize for TERTIARY marker sizing (3rd largest OI)
-    call_oi_3rd_values = df['call_OI_OI_3rd'].fillna(0).values
-    put_oi_3rd_values = df['put_OI_OI_3rd'].fillna(0).values
-    all_oi_3rd = np.concatenate([call_oi_3rd_values, put_oi_3rd_values])
-
-    if all_oi_3rd.size and all_oi_3rd.max() > 0:
-        mi3, ma3 = all_oi_3rd.min(), all_oi_3rd.max()
-        norm3 = np.ones_like(all_oi_3rd) if ma3 == mi3 else (all_oi_3rd - mi3) / (ma3 - mi3)
-        half = len(df)
-        call_norm_3rd, put_norm_3rd = norm3[:half], norm3[half:]
-    else:
-        call_norm_3rd = put_norm_3rd = np.zeros(len(df))
-
-    call_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + call_norm_3rd * (
-            ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
-    put_sizes_3rd = ThemeColors.SIZE_FLOOR_3RD + put_norm_3rd * (ThemeColors.SIZE_PEAK_3RD - ThemeColors.SIZE_FLOOR_3RD)
+    # TERTIARY
+    call_sizes_3rd, put_sizes_3rd = _pair_sizes(
+        call_data_3rd, put_data_3rd,
+        ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD
+    )
 
     # Build traces with PRIMARY markers (connectgaps=True skips None values)
     fig = go.Figure([

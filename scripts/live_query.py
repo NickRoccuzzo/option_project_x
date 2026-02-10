@@ -441,37 +441,50 @@ def make_live_option_chain_figure(
         put_data_2nd = df["put_OI_OI_2nd"].fillna(0)
         put_data_3rd = df["put_OI_OI_3rd"].fillna(0)
 
-    # Marker sizes (same approach as utils.py)
-    call_sizes = np.interp(
-        call_data_1st,
-        (call_data_1st.min(), call_data_1st.max()),
-        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
-    )
-    call_sizes_2nd = np.interp(
-        call_data_2nd,
-        (call_data_2nd.min(), call_data_2nd.max()),
-        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
-    )
-    call_sizes_3rd = np.interp(
-        call_data_3rd,
-        (call_data_3rd.min(), call_data_3rd.max()),
-        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
+    def _pair_sizes(call_series, put_series, floor: float, peak: float):
+        call_vals = pd.to_numeric(call_series, errors="coerce").fillna(0).astype(float).values
+        put_vals = pd.to_numeric(put_series, errors="coerce").fillna(0).astype(float).values
+
+        all_vals = np.concatenate([call_vals, put_vals])
+
+        if all_vals.size == 0 or np.nanmax(all_vals) <= 0:
+            return (
+                np.full(len(call_vals), floor, dtype=float),
+                np.full(len(put_vals), floor, dtype=float),
+            )
+
+        mi = float(np.nanmin(all_vals))
+        ma = float(np.nanmax(all_vals))
+
+        if ma == mi:
+            call_norm = np.ones(len(call_vals), dtype=float)
+            put_norm = np.ones(len(put_vals), dtype=float)
+        else:
+            norm = (all_vals - mi) / (ma - mi)
+            half = len(call_vals)
+            call_norm = norm[:half]
+            put_norm = norm[half:]
+
+        call_sizes = floor + call_norm * (peak - floor)
+        put_sizes = floor + put_norm * (peak - floor)
+        return call_sizes, put_sizes
+
+    # PRIMARY
+    call_sizes, put_sizes = _pair_sizes(
+        call_data_1st, put_data_1st,
+        ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK
     )
 
-    put_sizes = np.interp(
-        put_data_1st,
-        (put_data_1st.min(), put_data_1st.max()),
-        (ThemeColors.SIZE_FLOOR, ThemeColors.SIZE_PEAK)
+    # SECONDARY
+    call_sizes_2nd, put_sizes_2nd = _pair_sizes(
+        call_data_2nd, put_data_2nd,
+        ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND
     )
-    put_sizes_2nd = np.interp(
-        put_data_2nd,
-        (put_data_2nd.min(), put_data_2nd.max()),
-        (ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND)
-    )
-    put_sizes_3rd = np.interp(
-        put_data_3rd,
-        (put_data_3rd.min(), put_data_3rd.max()),
-        (ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD)
+
+    # TERTIARY
+    call_sizes_3rd, put_sizes_3rd = _pair_sizes(
+        call_data_3rd, put_data_3rd,
+        ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD
     )
 
 
