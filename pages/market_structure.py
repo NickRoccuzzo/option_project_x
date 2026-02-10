@@ -262,22 +262,6 @@ def filter_data(df: pd.DataFrame, search_term: str = "", selected_month: str = "
 
 
 layout = html.Div([
-    # Info banner
-    html.P(
-        "Follow the Top 25 Plays",
-        style={
-            "fontSize": "11px",
-            "fontStyle": "italic",
-            "marginBottom": "10px",
-            "color": ThemeColors.TEXT_PRIMARY,
-            "textAlign": "center",
-            "padding": "6px 10px",
-            "backgroundColor": "rgba(52, 152, 219, 0.1)",
-            "borderRadius": "4px",
-            "border": "1px solid rgba(52, 152, 219, 0.2)"
-        }
-    ),
-
     # Rank mode tabs
     dcc.Tabs(
         id="ms-rank-tabs",
