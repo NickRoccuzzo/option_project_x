@@ -1,6 +1,11 @@
 """
 Top Plays page - displays ranked tickers based on market structure analysis.
 Shows call/put positioning with preview charts and filtering capabilities.
+
+PREMIUM-ONLY VERSION:
+- Removes OI ranking UI and branching.
+- Keeps OI data in the DB (and uses it for filtering / context).
+- Ranks using premium-based score + your above/below-spot rule + volume wrinkle + "especially" boost.
 """
 
 import logging
@@ -49,13 +54,18 @@ def format_month_display(yyyy_mm: str) -> str:
         return str(yyyy_mm)
 
 
-def load_market_structure(rank_mode: str = "oi") -> pd.DataFrame:
+def load_market_structure() -> pd.DataFrame:
     """
-    Load market structure data from database.
+    Load market structure data from database using PREMIUM ranking only.
 
-    rank_mode:
-      - "oi"      => rank by existing ms.final_score, with volume wrinkle applied
-      - "premium" => rank using premium-based score (same structure rules) + volume wrinkle
+    Notes:
+      - Keeps all OI fields in the DB untouched (option_chain still stores OI).
+      - Uses OI sums as a quality filter (MIN_SIDE_OI) to avoid illiquid noise.
+      - Applies your above/below-spot override for structure classification.
+      - Applies volume wrinkle (call_volume & put_volume) when both strikes are on same side of spot.
+      - Premium score includes "especially" boost:
+          * bullish (both_above): large PUT premium above spot
+          * bearish (both_below): large CALL premium below spot
     """
     if not SQLITE_DB_PATH.exists():
         logger.warning(f"Database not found at {SQLITE_DB_PATH}")
@@ -63,12 +73,8 @@ def load_market_structure(rank_mode: str = "oi") -> pd.DataFrame:
 
     # Minimum days to expiration for top plays
     MIN_DTE_FOR_TOP_PLAYS = 30
-    # Minimum OI on either call or put side for valid pairing
+    # Minimum OI on either call or put side for valid pairing (quality filter)
     MIN_SIDE_OI = 15000
-
-    rank_mode = (rank_mode or "oi").strip().lower()
-    if rank_mode not in ("oi", "premium"):
-        rank_mode = "oi"
 
     try:
         with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
@@ -130,7 +136,7 @@ def load_market_structure(rank_mode: str = "oi") -> pd.DataFrame:
     )
 
     # -----------------------------
-    # Above/Below Spot Structure (for BOTH modes)
+    # Above/Below Spot Structure (Premium mode still uses this)
     # -----------------------------
     # Your rule:
     # - Both call & put strikes ABOVE spot => bullish
@@ -148,7 +154,7 @@ def load_market_structure(rank_mode: str = "oi") -> pd.DataFrame:
     df.loc[both_below, "structure"] = "BEARISH"
 
     # -----------------------------
-    # Volume wrinkle (applies to BOTH ranking systems)
+    # Volume wrinkle (Premium ranking)
     # “Large call_volume AND put_volume” boosts score IF both strikes are on same side of spot
     # -----------------------------
     call_vol = df["call_volume_OI"].fillna(0).astype(float)
@@ -162,37 +168,31 @@ def load_market_structure(rank_mode: str = "oi") -> pd.DataFrame:
     vol_boost = 0.25 * vol_rank.where(apply_vol_bonus, 0.0)  # up to +25%
 
     # -----------------------------
-    # Rank score selection
+    # Premium-based ranking score
+    # base = abs(pct_diff) * avg_premium * (1 + dte/365) * (1 + pairedness)
     # -----------------------------
-    if rank_mode == "oi":
-        # Preserve base report score but apply volume wrinkle for ranking
-        score_for_rank = df["final_score"].fillna(0) * (1.0 + vol_boost)
+    call_prem = df["call_premium_OI"].fillna(0).astype(float)
+    put_prem = df["put_premium_OI"].fillna(0).astype(float)
+    avg_prem = (call_prem + put_prem) / 2.0
 
-    else:
-        # Premium-based ranking using same structural rules:
-        # base = abs(pct_diff) * avg_premium * (1 + dte/365) * (1 + pairedness)
-        call_prem = df["call_premium_OI"].fillna(0).astype(float)
-        put_prem = df["put_premium_OI"].fillna(0).astype(float)
-        avg_prem = (call_prem + put_prem) / 2.0
+    base = (
+        df["pct_diff"].abs().fillna(0)
+        * avg_prem
+        * (1.0 + df["days_to_expiry"].fillna(0) / 365.0)
+        * (1.0 + df["pairedness"].fillna(0))
+    )
 
-        base = (
-            df["pct_diff"].abs().fillna(0)
-            * avg_prem
-            * (1.0 + df["days_to_expiry"].fillna(0) / 365.0)
-            * (1.0 + df["pairedness"].fillna(0))
-        )
+    # "Especially" boosts:
+    # - bullish (both_above): large PUT premium above spot => more bullish
+    # - bearish (both_below): large CALL premium below spot => more bearish
+    inv_metric = (
+        put_prem.where(both_above, 0.0) +
+        call_prem.where(both_below, 0.0)
+    )
+    inv_rank = inv_metric.rank(pct=True).fillna(0.0)
+    inv_boost = 0.35 * inv_rank  # up to +35%
 
-        # "Especially" boosts:
-        # - bullish (both_above): large PUT premium above spot => more bullish
-        # - bearish (both_below): large CALL premium below spot => more bearish
-        inv_metric = (
-            put_prem.where(both_above, 0.0) +
-            call_prem.where(both_below, 0.0)
-        )
-        inv_rank = inv_metric.rank(pct=True).fillna(0.0)
-        inv_boost = 0.35 * inv_rank  # up to +35%
-
-        score_for_rank = base * (1.0 + vol_boost) * (1.0 + inv_boost)
+    score_for_rank = base * (1.0 + vol_boost) * (1.0 + inv_boost)
 
     # Compute ranks
     total_n = len(df)
@@ -262,234 +262,236 @@ def filter_data(df: pd.DataFrame, search_term: str = "", selected_month: str = "
 
 
 layout = html.Div([
-    # Rank mode tabs
-    dcc.Tabs(
-        id="ms-rank-tabs",
-        value="oi",
-        children=[
-            dcc.Tab(label="OI Ranking", value="oi"),
-            dcc.Tab(label="Premium Ranking", value="premium"),
-        ],
-        style={"marginBottom": "10px"}
-    ),
-
     html.Div([
-        # Left panel: filters + table
+        html.P(
+            "Premium-ranked Top Plays (uses premium concentration + structure + volume wrinkle)",
+            style={
+                "fontSize": "11px",
+                "fontStyle": "italic",
+                "marginBottom": "10px",
+                "color": ThemeColors.TEXT_PRIMARY,
+                "textAlign": "center",
+                "padding": "6px 10px",
+                "backgroundColor": "rgba(138, 43, 226, 0.08)",
+                "borderRadius": "4px",
+                "border": "1px solid rgba(138, 43, 226, 0.18)"
+            }
+        ),
+
         html.Div([
-            # Filter controls
+            # Left panel: filters + table
             html.Div([
-                # Month filter
+                # Filter controls
                 html.Div([
-                    html.Span("Month:", style={
-                        "fontSize": "11px",
-                        "fontWeight": "bold",
-                        "color": "white",
-                        "marginRight": "6px",
-                        "lineHeight": "28px"
-                    }),
-                    dcc.Dropdown(
-                        id="ms-month-dropdown",
-                        options=[],
-                        value=None,
-                        placeholder="All Months",
-                        clearable=True,
-                        style={
-                            "width": "140px",
+                    # Month filter
+                    html.Div([
+                        html.Span("Month:", style={
                             "fontSize": "11px",
-                            "minHeight": "28px"
-                        },
-                        className="compact-dropdown"
-                    )
+                            "fontWeight": "bold",
+                            "color": "white",
+                            "marginRight": "6px",
+                            "lineHeight": "28px"
+                        }),
+                        dcc.Dropdown(
+                            id="ms-month-dropdown",
+                            options=[],
+                            value=None,
+                            placeholder="All Months",
+                            clearable=True,
+                            style={
+                                "width": "140px",
+                                "fontSize": "11px",
+                                "minHeight": "28px"
+                            },
+                            className="compact-dropdown"
+                        )
+                    ], style={
+                        "display": "flex",
+                        "alignItems": "center",
+                        "marginRight": "15px"
+                    }),
+
+                    # Search input
+                    html.Div([
+                        html.Span("Search:", style={
+                            "fontSize": "11px",
+                            "fontWeight": "bold",
+                            "color": "white",
+                            "marginRight": "6px",
+                            "lineHeight": "28px"
+                        }),
+                        dcc.Input(
+                            id="ms-search",
+                            type="text",
+                            value="",
+                            placeholder="Ticker...",
+                            debounce=True,
+                            style={
+                                "width": "120px",
+                                "padding": "4px 8px",
+                                "borderRadius": "4px",
+                                "border": "1px solid #495057",
+                                "backgroundColor": "#495057",
+                                "color": "white",
+                                "fontSize": "11px",
+                                "height": "28px"
+                            }
+                        )
+                    ], style={
+                        "display": "flex",
+                        "alignItems": "center"
+                    })
                 ], style={
                     "display": "flex",
                     "alignItems": "center",
-                    "marginRight": "15px"
+                    "backgroundColor": "#343a40",
+                    "padding": "8px 12px",
+                    "borderRadius": "4px",
+                    "marginBottom": "10px",
+                    "border": "1px solid #495057"
                 }),
 
-                # Search input
-                html.Div([
-                    html.Span("Search:", style={
+                # Data table
+                dash_table.DataTable(
+                    id="ms-table",
+                    columns=[
+                        {"name": "Ticker", "id": "symbol"},
+                        {"name": "Expiry", "id": "expiration_date"},
+                        {"name": "Type", "id": "structure"},
+                        {"name": "% Diff", "id": "pct_diff"},
+                        {"name": "Avg OI", "id": "avg_oi"},
+                        {"name": "DTE", "id": "days_to_expiry"},
+                        {"name": "C:P", "id": "pairedness"},
+                        {"name": "Score", "id": "final_score"},
+                        {"name": "Rank", "id": "final_rank"},
+                    ],
+                    data=[],
+                    page_size=25,
+                    sort_action="native",
+                    hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score", "rank_numeric", "score_for_rank"],
+                    style_table={
+                        **TABLE_STYLE_TABLE,
+                        "fontSize": "11px"
+                    },
+                    style_cell={
+                        **TABLE_STYLE_CELL,
                         "fontSize": "11px",
+                        "padding": "4px 6px",
+                        "textAlign": "center",
+                        "height": "28px",
+                        "lineHeight": "1.2",
+                        "color": "#ffffff",
+                        "backgroundColor": "transparent"
+                    },
+                    style_cell_conditional=[
+                        {"if": {"column_id": "symbol"}, "width": "60px", "maxWidth": "60px"},
+                        {"if": {"column_id": "expiration_date"}, "width": "85px", "maxWidth": "85px", "fontSize": "10px"},
+                        {"if": {"column_id": "structure"}, "width": "65px", "maxWidth": "65px"},
+                        {"if": {"column_id": "pairedness"}, "width": "45px", "maxWidth": "45px"},
+                        {"if": {"column_id": "final_rank"}, "width": "50px", "maxWidth": "50px", "fontSize": "10px"},
+                    ],
+                    style_header={
+                        **TABLE_STYLE_HEADER,
+                        "fontSize": "10px",
+                        "padding": "4px 6px",
+                        "height": "25px",
                         "fontWeight": "bold",
-                        "color": "white",
-                        "marginRight": "6px",
-                        "lineHeight": "28px"
-                    }),
-                    dcc.Input(
-                        id="ms-search",
-                        type="text",
-                        value="",
-                        placeholder="Ticker...",
-                        debounce=True,
-                        style={
-                            "width": "120px",
-                            "padding": "4px 8px",
-                            "borderRadius": "4px",
-                            "border": "1px solid #495057",
-                            "backgroundColor": "#495057",
-                            "color": "white",
-                            "fontSize": "11px",
-                            "height": "28px"
-                        }
-                    )
-                ], style={
-                    "display": "flex",
-                    "alignItems": "center"
-                })
-            ], style={
-                "display": "flex",
-                "alignItems": "center",
-                "backgroundColor": "#343a40",
-                "padding": "8px 12px",
-                "borderRadius": "4px",
-                "marginBottom": "10px",
-                "border": "1px solid #495057"
-            }),
-
-            # Data table
-            dash_table.DataTable(
-                id="ms-table",
-                columns=[
-                    {"name": "Ticker", "id": "symbol"},
-                    {"name": "Expiry", "id": "expiration_date"},
-                    {"name": "Type", "id": "structure"},
-                    {"name": "% Diff", "id": "pct_diff"},
-                    {"name": "Avg OI", "id": "avg_oi"},
-                    {"name": "DTE", "id": "days_to_expiry"},
-                    {"name": "C:P", "id": "pairedness"},
-                    {"name": "Score", "id": "final_score"},
-                    {"name": "Rank", "id": "final_rank"},
-                ],
-                data=[],
-                page_size=25,
-                sort_action="native",
-                hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score", "rank_numeric", "score_for_rank"],
-                style_table={
-                    **TABLE_STYLE_TABLE,
-                    "fontSize": "11px"
-                },
-                style_cell={
-                    **TABLE_STYLE_CELL,
-                    "fontSize": "11px",
-                    "padding": "4px 6px",
-                    "textAlign": "center",
-                    "height": "28px",
-                    "lineHeight": "1.2",
-                    "color": "#ffffff",
-                    "backgroundColor": "transparent"
-                },
-                style_cell_conditional=[
-                    {"if": {"column_id": "symbol"}, "width": "60px", "maxWidth": "60px"},
-                    {"if": {"column_id": "expiration_date"}, "width": "85px", "maxWidth": "85px", "fontSize": "10px"},
-                    {"if": {"column_id": "structure"}, "width": "65px", "maxWidth": "65px"},
-                    {"if": {"column_id": "pairedness"}, "width": "45px", "maxWidth": "45px"},
-                    {"if": {"column_id": "final_rank"}, "width": "50px", "maxWidth": "50px", "fontSize": "10px"},
-                ],
-                style_header={
-                    **TABLE_STYLE_HEADER,
-                    "fontSize": "10px",
-                    "padding": "4px 6px",
-                    "height": "25px",
-                    "fontWeight": "bold",
-                    "color": "#ffffff"
-                },
-                style_data_conditional=[
-                    {
-                        "if": {"state": "active"},
-                        "border": "1px solid #8A2BE2",
-                        "outline": "none",
-                        "backgroundColor": "transparent",
-                    },
-                    {
-                        "if": {"state": "selected"},
-                        "border": "1px solid #8A2BE2",
-                        "outline": "none",
-                        "backgroundColor": "transparent",
-                    },
-                    {
-                        "if": {"column_id": "structure"},
-                        "backgroundColor": "transparent",
                         "color": "#ffffff"
                     },
-                    {
-                        "if": {"filter_query": '{structure} = "BULLISH"', "column_id": "structure"},
-                        "backgroundColor": "#32a852",
-                        "color": "#ffffff",
-                        "fontWeight": "bold",
-                        "textAlign": "center",
-                    },
-                    {
-                        "if": {"filter_query": '{structure} = "BEARISH"', "column_id": "structure"},
-                        "backgroundColor": "#de3557",
-                        "color": "#ffffff",
-                        "fontWeight": "bold",
-                        "textAlign": "center",
-                    },
-                ]
-            )
-        ],
-            className="panel",
-            style={"flex": "1", "paddingRight": "15px"}),
+                    style_data_conditional=[
+                        {
+                            "if": {"state": "active"},
+                            "border": "1px solid #8A2BE2",
+                            "outline": "none",
+                            "backgroundColor": "transparent",
+                        },
+                        {
+                            "if": {"state": "selected"},
+                            "border": "1px solid #8A2BE2",
+                            "outline": "none",
+                            "backgroundColor": "transparent",
+                        },
+                        {
+                            "if": {"column_id": "structure"},
+                            "backgroundColor": "transparent",
+                            "color": "#ffffff"
+                        },
+                        {
+                            "if": {"filter_query": '{structure} = "BULLISH"', "column_id": "structure"},
+                            "backgroundColor": "#32a852",
+                            "color": "#ffffff",
+                            "fontWeight": "bold",
+                            "textAlign": "center",
+                        },
+                        {
+                            "if": {"filter_query": '{structure} = "BEARISH"', "column_id": "structure"},
+                            "backgroundColor": "#de3557",
+                            "color": "#ffffff",
+                            "fontWeight": "bold",
+                            "textAlign": "center",
+                        },
+                    ]
+                )
+            ],
+                className="panel",
+                style={"flex": "1", "paddingRight": "15px"}),
 
-        # Right panel: preview
-        html.Div([
-            html.H3("Preview", style={
-                "textAlign": "center",
-                "color": ThemeColors.TEXT_PRIMARY,
-                "marginBottom": "10px",
-                "fontSize": "16px"
+            # Right panel: preview
+            html.Div([
+                html.H3("Preview", style={
+                    "textAlign": "center",
+                    "color": ThemeColors.TEXT_PRIMARY,
+                    "marginBottom": "10px",
+                    "fontSize": "16px"
+                }),
+                dcc.Graph(
+                    id="ms-preview-graph",
+                    figure=placeholder_fig("Select a ticker on the left"),
+                    config={"displayModeBar": False}
+                )
+            ],
+                className="panel",
+                style={"flex": "1", "paddingLeft": "15px"})
+        ],
+            style={
+                "display": "flex",
+                "flexDirection": "row",
+                "alignItems": "flex-start",
+                "marginTop": "15px"
             }),
-            dcc.Graph(
-                id="ms-preview-graph",
-                figure=placeholder_fig("Select a ticker on the left"),
-                config={"displayModeBar": False}
-            )
-        ],
-            className="panel",
-            style={"flex": "1", "paddingLeft": "15px"})
-    ],
-        style={
-            "display": "flex",
-            "flexDirection": "row",
-            "alignItems": "flex-start",
-            "marginTop": "15px"
-        }),
-
+    ])
 ], style={"padding": "15px"})
 
 
 @dash.callback(
     Output("ms-month-dropdown", "options"),
-    [Input("ms-search", "value"),
-     Input("ms-rank-tabs", "value")]
+    Input("ms-search", "value"),
 )
-def populate_month_dropdown(search_value: str, rank_mode: str) -> list:
-    df = load_market_structure(rank_mode=rank_mode)
+def populate_month_dropdown(search_value: str) -> list:
+    df = load_market_structure()
     return get_month_options(df, search_value or "")
 
 
 @dash.callback(
     Output("ms-table", "data"),
-    [Input("ms-search", "value"),
-     Input("ms-month-dropdown", "value"),
-     Input("ms-rank-tabs", "value")]
+    Input("ms-search", "value"),
+    Input("ms-month-dropdown", "value"),
 )
-def update_ms_data(search_value: str, selected_month: str, rank_mode: str) -> list:
-    df = load_market_structure(rank_mode=rank_mode)
+def update_ms_data(search_value: str, selected_month: str) -> list:
+    df = load_market_structure()
     df = filter_data(df, search_value or "", selected_month or "")
     return df.to_dict("records")
 
 
 @dash.callback(
     Output("ms-preview-graph", "figure"),
-    [Input("ms-table", "active_cell"),
-     Input("ms-table", "data"),
-     Input("ms-rank-tabs", "value")],
-    [State("ms-table", "page_current"),
-     State("ms-table", "page_size")],
+    Input("ms-table", "active_cell"),
+    Input("ms-table", "data"),
+    State("ms-table", "page_current"),
+    State("ms-table", "page_size"),
     prevent_initial_call=True
 )
-def update_preview(active_cell: dict, rows: list, rank_mode: str, page_current: int, page_size: int):
+def update_preview(active_cell: dict, rows: list, page_current: int, page_size: int):
     if not active_cell or not rows:
         return placeholder_fig("Select a ticker on the left")
 
@@ -509,14 +511,12 @@ def update_preview(active_cell: dict, rows: list, rank_mode: str, page_current: 
         return placeholder_fig("Select a ticker on the left")
 
     try:
-        view_mode = "premium" if (rank_mode == "premium") else "oi"
-
         fig = make_option_chain_figure(
             symbol=symbol,
             show_unusual=True,
             highlight_expiry=expiration_date,
             highlight_structure=highlight_structure,
-            view_mode=view_mode
+            view_mode="premium",  # always premium now
         )
 
         fig.update_layout(uirevision=None, autosize=True)
