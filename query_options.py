@@ -403,6 +403,22 @@ for info in all_tickers:
             "industry": info["industry"],
             "spot_price": float(spot_price),
         })
+
+        # OTM premium totals — computed here where spot_price is known
+        # Premium = OI * lastPrice * 100  (dollar value of open interest)
+        _calls_df = row.get("_calls_df")
+        _puts_df  = row.get("_puts_df")
+        if _calls_df is not None and _puts_df is not None:
+            _sp = float(spot_price)
+            _c = _calls_df.copy()
+            _p = _puts_df.copy()
+            _c["_prem"] = _c["openInterest"] * _c["lastPrice"].fillna(0) * 100
+            _p["_prem"] = _p["openInterest"] * _p["lastPrice"].fillna(0) * 100
+            row["otm_call_premium_total"] = int(_c.loc[_c["strike"] > _sp, "_prem"].sum())
+            row["otm_put_premium_total"]  = int(_p.loc[_p["strike"] < _sp, "_prem"].sum())
+        else:
+            row["otm_call_premium_total"] = 0
+            row["otm_put_premium_total"]  = 0
         rows_this_ticker.append(row)
 
         # 2) build unusual‑volume rows

@@ -106,7 +106,11 @@ def load_market_structure() -> pd.DataFrame:
                   oc.put_premium_OI,
 
                   -- spot price stored at ingest time
-                  oc.spot_price
+                  oc.spot_price,
+
+                  -- OTM chain-wide premium totals (skew signal)
+                  oc.otm_call_premium_total,
+                  oc.otm_put_premium_total
                 FROM market_structure_report ms
                 LEFT JOIN option_chain oc
                   ON ms.ticker = oc.ticker
@@ -192,7 +196,26 @@ def load_market_structure() -> pd.DataFrame:
     inv_rank = inv_metric.rank(pct=True).fillna(0.0)
     inv_boost = 0.35 * inv_rank  # up to +35%
 
-    score_for_rank = base * (1.0 + vol_boost) * (1.0 + inv_boost)
+    # -----------------------------
+    # Chain-wide premium skew boost
+    # Rewards chains where premium is heavily one-sided OTM
+    # e.g. $100M OTM calls vs $5M OTM puts => very bullish skew
+    # -----------------------------
+    otm_call_total = df["otm_call_premium_total"].fillna(0).astype(float) if "otm_call_premium_total" in df.columns else pd.Series(0.0, index=df.index)
+    otm_put_total  = df["otm_put_premium_total"].fillna(0).astype(float)  if "otm_put_premium_total"  in df.columns else pd.Series(0.0, index=df.index)
+    chain_total = otm_call_total + otm_put_total
+
+    # Skew: +1.0 = all calls, -1.0 = all puts, 0 = balanced
+    # Safe divide — avoid div/0 on illiquid chains
+    skew = (otm_call_total - otm_put_total) / chain_total.where(chain_total > 0, other=1.0)
+    skew = skew.where(chain_total > 0, other=0.0)  # zero out where no data
+
+    # Abs skew rank: reward chains that are heavily skewed EITHER direction
+    # (you already know direction from structure; here we reward conviction)
+    skew_rank = skew.abs().rank(pct=True).fillna(0.0)
+    skew_boost = 0.30 * skew_rank  # up to +30% boost
+
+    score_for_rank = base * (1.0 + vol_boost) * (1.0 + inv_boost) * (1.0 + skew_boost)
 
     # Compute ranks
     total_n = len(df)
