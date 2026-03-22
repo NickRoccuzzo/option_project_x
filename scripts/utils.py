@@ -8,13 +8,11 @@ import pandas as pd
 import yfinance as yf
 import plotly.graph_objects as go
 from option_project_x.themes.app_theme import ThemeColors, finalize_fig, build_option_chain_layout, BASE_LAYOUT
+from option_project_x.scripts.db_utils import get_latest_db
 from pathlib import Path
 from html import escape
 
 logger = logging.getLogger(__name__)
-
-# Path to your SQLite DB
-SQLITE_DB_PATH = 'options.db'
 
 # cache for symbol -> full_name
 _FULLNAME_CACHE: dict[str, str] = {}
@@ -63,10 +61,8 @@ def get_full_name(symbol: str) -> str:
 
 
 def get_tickers():
-    """
-    Return a list of all distinct tickers in the option_chain table.
-    """
-    conn = sqlite3.connect(SQLITE_DB_PATH)
+    """Return a list of all distinct tickers in the option_chain table."""
+    conn = sqlite3.connect(str(get_latest_db()))
     df = pd.read_sql_query(
         "SELECT DISTINCT ticker FROM option_chain ORDER BY ticker",
         conn
@@ -83,7 +79,7 @@ def get_top_plays_rank(symbol: str) -> tuple[int | None, int | None]:
     if not symbol:
         return None, None
 
-    conn = sqlite3.connect(SQLITE_DB_PATH)
+    conn = sqlite3.connect(str(get_latest_db()))
     try:
         # Get the symbol's final_score
         score_query = """
@@ -123,10 +119,8 @@ def get_top_plays_rank(symbol: str) -> tuple[int | None, int | None]:
 
 
 def get_option_data(symbol):
-    """
-    Load the main option chain rows for a given symbol.
-    """
-    conn = sqlite3.connect(SQLITE_DB_PATH)
+    """Load the main option chain rows for a given symbol."""
+    conn = sqlite3.connect(str(get_latest_db()))
     query = '''
         SELECT
           expiration_date,

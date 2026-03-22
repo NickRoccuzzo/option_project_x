@@ -44,12 +44,11 @@ from option_project_x.themes.app_theme import (
     ThemeColors
 )
 from option_project_x.scripts.utils import make_option_chain_figure
+from option_project_x.scripts.db_utils import get_latest_db
 
 logger = logging.getLogger(__name__)
 
 dash.register_page(__name__, path="/market-structure", name="Top Plays")
-
-SQLITE_DB_PATH = Path("options.db")
 
 MONTH_NAMES = {
     '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr',
@@ -80,8 +79,10 @@ def load_market_structure() -> pd.DataFrame:
     Load and rank option chain data using displacement + imbalance signals.
     See module docstring for formula details.
     """
-    if not SQLITE_DB_PATH.exists():
-        logger.warning(f"Database not found at {SQLITE_DB_PATH}")
+    try:
+        db_path = get_latest_db()
+    except FileNotFoundError as e:
+        logger.warning(str(e))
         return pd.DataFrame()
 
     MIN_DTE_FOR_TOP_PLAYS = 30
@@ -89,7 +90,7 @@ def load_market_structure() -> pd.DataFrame:
     MIN_SIDE_OI = 5000
 
     try:
-        with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
+        with sqlite3.connect(str(db_path)) as conn:
             df = pd.read_sql_query(
                 f"""
                 SELECT

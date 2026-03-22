@@ -1,4 +1,5 @@
 import dash
+import logging
 import sqlite3
 import pandas as pd
 import numpy as np
@@ -8,6 +9,7 @@ from dash import dash_table
 from dash.dash_table.Format import Format, Group, Scheme, Symbol
 
 from option_project_x.scripts.utils import make_option_chain_figure
+from option_project_x.scripts.db_utils import get_latest_db
 from option_project_x.themes.app_theme import (
     UNUSUAL_STYLE_TABLE,
     UNUSUAL_STYLE_CELL,
@@ -20,7 +22,7 @@ from option_project_x.themes.app_theme import (
 
 dash.register_page(__name__, path='/unusual', name='Unusual Volume')
 
-default_db = 'options.db'
+logger = logging.getLogger(__name__)
 
 MONEY_FMT = Format(
     symbol=Symbol.yes,
@@ -32,25 +34,18 @@ MONEY_FMT = Format(
 )
 
 
-def get_unusual_report(db_path=default_db) -> pd.DataFrame:
+def get_unusual_report() -> pd.DataFrame:
     """
     Returns a ranked unusual-options view with one row per (ticker, expiration_date).
-
-    Columns:
-        ticker, expiration_date, spot_price, DTE,
-        call_spent, put_spent, total_spent, rank_score
-
-    Ranking formula:
-        rank_score = total_spent * dte_factor * spot_factor
-
-    Where:
-        dte_factor   = 1 + 0.50 * dte_pct     (farther expiry → higher)
-        spot_factor  = 1 + 0.50 * (1-spot_pct) (lower spot price → higher)
-
-    Both factors are global percentile ranks across all rows so neither
-    dominates the other regardless of raw magnitude.
+    Always reads from the most recent timestamped DB snapshot.
     """
-    conn = sqlite3.connect(db_path)
+    try:
+        db_path = get_latest_db()
+    except FileNotFoundError as e:
+        logger.warning(str(e) if hasattr(e, '__str__') else "No DB found")
+        return pd.DataFrame()
+
+    conn = sqlite3.connect(str(db_path))
     df = pd.read_sql_query(
         """
         SELECT

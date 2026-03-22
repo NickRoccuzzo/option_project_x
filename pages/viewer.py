@@ -18,6 +18,7 @@ import dash_bootstrap_components as dbc  # <-- ADD THIS IMPORT
 
 from option_project_x.scripts.utils import make_option_chain_figure
 from option_project_x.scripts.live_query import make_live_option_chain_figure
+from option_project_x.scripts.db_utils import get_latest_db
 from option_project_x.themes.app_theme import placeholder_fig, ThemeColors
 
 # Configure logging
@@ -26,25 +27,14 @@ logger = logging.getLogger(__name__)
 # Register as Dash page
 dash.register_page(__name__, path='/', name='Home')
 
-# Use Path for cross-platform compatibility
-SQLITE_DB_PATH = Path('options.db')
-
 
 def ticker_in_db(ticker: str) -> bool:
-    """
-    Check if ticker exists in the database.
-
-    Args:
-        ticker: Stock symbol to check
-
-    Returns:
-        True if ticker exists in database, False otherwise
-    """
-    if not ticker or not SQLITE_DB_PATH.exists():
+    """Check if ticker exists in the latest DB snapshot."""
+    if not ticker:
         return False
-
     try:
-        with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
+        db_path = get_latest_db()
+        with sqlite3.connect(str(db_path)) as conn:
             df = pd.read_sql_query(
                 "SELECT 1 FROM option_chain WHERE ticker = ? LIMIT 1",
                 conn,
