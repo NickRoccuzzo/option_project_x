@@ -7,6 +7,8 @@ import sqlite3
 import time
 import numpy as np
 import pandas as pd
+from datetime import datetime
+from pathlib import Path
 
 ########################################################################################################################
 # // INITIAL SETUP AND HELPER FUNCTIONS
@@ -18,7 +20,12 @@ import yfinance as yf
 TICKERS_FILE = 'tickers.json'
 
 # // SQLiteDB File (/local) -- option chain data is stored here:
-SQLITE_DB_FILE = os.path.abspath("options.db")
+DB_BASENAME = f"options_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+SQLITE_DB_FILE = os.path.abspath(DB_BASENAME)
+DB_URL = f"sqlite:///{SQLITE_DB_FILE}"
+
+# Make sure helper modules use the same DB file
+os.environ["DB_URL"] = DB_URL
 
 # // Logging config
 logging.basicConfig(
@@ -37,6 +44,23 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def cleanup_old_db_archives(current_db_file):
+    current_path = Path(current_db_file).resolve()
+    db_files = sorted(
+        Path(current_path.parent).glob("options_*.db"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True
+    )
+
+    # Skip index 0 (current run) and index 1 (the one prior snapshot we want to keep)
+    for db_file in db_files[2:]:
+        try:
+            db_file.unlink()
+            logger.info(f"Deleted old archive: {db_file.name}")
+        except Exception as e:
+            logger.warning(f"Could not delete {db_file.name}: {e}")
+
+
 # // Divide-against-zero-helper
 def safe_divide(n: float, d: float) -> float:
     if n is None or d is None or d == 0 or np.isnan(n) or np.isnan(d):
@@ -44,34 +68,18 @@ def safe_divide(n: float, d: float) -> float:
     return n / d
 
 
-# // gives ranks&labels to describe the volume > OI ratio of particular option contracts
 def interpret_unusualness(r: float) -> str:
-    # treat non-finite or non-positive as not unusual
-    if r is None or not np.isfinite(r) or r <= 0:
+    if r is None or not np.isfinite(r) or r <= 4.0:
         return "unranked"
-    if r <= 2.0:
-        return "unranked"
-    if r <= 3.0:
-        return "unranked"
-    if r <= 4.0:
-        return "unranked"
-    if r <= 5.0:
-        return "4-5x"
-    if r <= 7.0:
-        return "5-7x"
-    if r <= 10.0:
-        return "7-10x"
-    if r <= 20.0:
-        return "10-20x"
-    if r <= 40.0:
-        return "20-40x"
-    if r <= 60.0:
-        return "40-60x"
+    if r <= 5.0:  return "4-5x"
+    if r <= 7.0:  return "5-7x"
+    if r <= 10.0: return "7-10x"
+    if r <= 20.0: return "10-20x"
+    if r <= 40.0: return "20-40x"
+    if r <= 60.0: return "40-60x"
     return "60x"
 
-
-# // used for 'unusual volume report' downstream, which is then used in the dash page 'unusual.py'
-UNUSUAL_THRESHOLDS = {"5-7x", "7-10x", "10-20x", "20-40x", "40-60x", "60x"}
+UNUSUAL_THRESHOLDS = {"4-5x", "5-7x", "7-10x", "10-20x", "20-40x", "40-60x", "60x"}
 
 # // used for 'market structure report' downstream, which is then used in the dash page 'market_structure.py'
 OTM_THRESHOLD = 0.30  # -- ±30% OTM
@@ -313,7 +321,7 @@ def pull_option_chain(ticker, expiration_date):
         "call_total_spent": call_total_spent,
         "put_last_price": put_last_price,
         "put_total_spent": put_total_spent,
-        # Store raw dataframes for GEX processing   # REMOVE THESE #
+        # Store raw dataframes for GEX processing
         "_calls_df": calls,
         "_puts_df": puts,
     }
@@ -322,7 +330,7 @@ def pull_option_chain(ticker, expiration_date):
 
 
 # ── load & flatten tickers.json ──
-with open("tickers.json") as f:
+with open(TICKERS_FILE) as f:
     raw = json.load(f)
 
 all_tickers = [
@@ -338,37 +346,12 @@ all_tickers = [
 ]
 
 
-def already_done_tickers():
-    conn = sqlite3.connect("options.db")
-    try:
-        df = pd.read_sql_query("SELECT DISTINCT ticker FROM option_chain", conn)
-        done = set(df["ticker"])
-    except Exception as e:
-        # if the table doesn't exist yet, treat it as "no tickers done"
-        done = set()
-    finally:
-        conn.close()
-    return done
-
-
 # expose for orchestrator
 options_dictionary = []
 unusual_volume_report = []
 
-done = already_done_tickers()
-all_symbols = {info["symbol"] for info in all_tickers}
-
-# if we've already ingested every symbol, start fresh
-if done >= all_symbols:
-    logger.info("✅ All tickers already ingested—resetting to start over.")
-    done.clear()
-
 for info in all_tickers:
     sym = info["symbol"]
-    if sym in done:
-        logger.info(f"Skipping {sym}, already in DB")
-        continue
-
     logger.info(f"Starting {sym}")
     ticker = yf.Ticker(sym)
 
@@ -470,7 +453,7 @@ for info in all_tickers:
     # ─── compute & upsert Market Structure for this ticker ───
     from upsert_options import upsert_market_structure
 
-    conn = sqlite3.connect("options.db")
+    conn = sqlite3.connect(SQLITE_DB_FILE)
     df_ms = pd.read_sql_query(
         """
         SELECT
@@ -560,3 +543,7 @@ for info in all_tickers:
     logger.info(
         f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual")
     time.sleep(0.72)
+
+# only after the full run completes successfully
+cleanup_old_db_archives(SQLITE_DB_FILE)
+logger.info(f"Archive cleanup complete. Keeping: {os.path.basename(SQLITE_DB_FILE)}")

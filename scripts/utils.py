@@ -137,9 +137,6 @@ def get_option_data(symbol):
           call_strike_OI_2nd,
           call_OI_OI_2nd,
           call_premium_OI_2nd,
-          call_strike_OI_3rd,
-          call_OI_OI_3rd,
-          call_premium_OI_3rd,
           put_strike_OI,
           put_volume_OI,
           put_OI_OI,
@@ -147,9 +144,6 @@ def get_option_data(symbol):
           put_strike_OI_2nd,
           put_OI_OI_2nd,
           put_premium_OI_2nd,
-          put_strike_OI_3rd,
-          put_OI_OI_3rd,
-          put_premium_OI_3rd,
           call_OI_sum,
           put_OI_sum
         FROM option_chain
@@ -352,27 +346,21 @@ def make_option_chain_figure(
     df['call_strike_OI'] = replace_zeros_with_none(df['call_strike_OI'])
     df['put_strike_OI'] = replace_zeros_with_none(df['put_strike_OI'])
     df['call_strike_OI_2nd'] = replace_zeros_with_none(df['call_strike_OI_2nd'])
-    df['call_strike_OI_3rd'] = replace_zeros_with_none(df['call_strike_OI_3rd'])
     df['put_strike_OI_2nd'] = replace_zeros_with_none(df['put_strike_OI_2nd'])
-    df['put_strike_OI_3rd'] = replace_zeros_with_none(df['put_strike_OI_3rd'])
 
     if view_mode == 'premium':
         # Use premium for sizing in Premium View
         call_data_1st = df['call_premium_OI']
         call_data_2nd = df['call_premium_OI_2nd']
-        call_data_3rd = df['call_premium_OI_3rd']
         put_data_1st = df['put_premium_OI']
         put_data_2nd = df['put_premium_OI_2nd']
-        put_data_3rd = df['put_premium_OI_3rd']
         y_axis_title = "Premium ($)"
     else:
         # Use OI for sizing in Open Interest View (default)
         call_data_1st = df['call_OI_OI']
         call_data_2nd = df['call_OI_OI_2nd']
-        call_data_3rd = df['call_OI_OI_3rd']
         put_data_1st = df['put_OI_OI']
         put_data_2nd = df['put_OI_OI_2nd']
-        put_data_3rd = df['put_OI_OI_3rd']
         y_axis_title = "Strike"
 
     def _pair_sizes(call_series, put_series, floor: float, peak: float):
@@ -415,12 +403,6 @@ def make_option_chain_figure(
     call_sizes_2nd, put_sizes_2nd = _pair_sizes(
         call_data_2nd, put_data_2nd,
         ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND
-    )
-
-    # TERTIARY
-    call_sizes_3rd, put_sizes_3rd = _pair_sizes(
-        call_data_3rd, put_data_3rd,
-        ThemeColors.SIZE_FLOOR_3RD, ThemeColors.SIZE_PEAK_3RD
     )
 
     # Build traces with PRIMARY markers (connectgaps=True skips None values)
@@ -503,30 +485,6 @@ def make_option_chain_figure(
     )
     fig.add_trace(
         go.Scatter(
-            x=idx, y=df['call_strike_OI_3rd'],
-            mode='markers+lines',
-            name='Call Strike (3rd)',
-            line=dict(color=ThemeColors.LINE_CALL_COLOR, width=1.0, dash='dash'),
-            marker=dict(
-                size=call_sizes_3rd,
-                symbol=ThemeColors.MARKER_CALL_SYMBOL,
-                sizemode='area',
-                color=ThemeColors.CALL_MARKER_TRANSPARENT,
-                line=dict(width=1.0, color=ThemeColors.LINE_CALL_COLOR)
-            ),
-            opacity=0.3,
-            hovertemplate=(
-                    '3rd CALL $%{y:.2f}<br>'
-                    'OI: ' + df['call_OI_OI_3rd'].astype(str) + '<br>'
-                                                                'Premium: ' + df['call_premium_OI_3rd'].apply(
-                lambda x: format_money_compact(x)) +
-                    '<extra></extra>'
-            ),
-            connectgaps=True
-        )
-    )
-    fig.add_trace(
-        go.Scatter(
             x=idx, y=df['put_strike_OI_2nd'],
             mode='markers+lines',
             name='Put Strike (2nd)',
@@ -549,31 +507,6 @@ def make_option_chain_figure(
             connectgaps=True
         )
     )
-    fig.add_trace(
-        go.Scatter(
-            x=idx, y=df['put_strike_OI_3rd'],
-            mode='markers+lines',
-            name='Put Strike (3rd)',
-            line=dict(color=ThemeColors.LINE_PUT_COLOR, width=1.0, dash='dash'),
-            marker=dict(
-                size=put_sizes_3rd,
-                symbol=ThemeColors.MARKER_PUT_SYMBOL,
-                sizemode='area',
-                color=ThemeColors.PUT_MARKER_TRANSPARENT,
-                line=dict(width=1.0, color=ThemeColors.LINE_PUT_COLOR)
-            ),
-            opacity=0.3,
-            hovertemplate=(
-                    '3rd PUT $%{y:.2f}<br>'
-                    'OI: ' + df['put_OI_OI_3rd'].astype(str) + '<br>'
-                                                               'Premium: ' + df['put_premium_OI_3rd'].apply(
-                lambda x: format_money_compact(x)) +
-                    '<extra></extra>'
-            ),
-            connectgaps=True
-        )
-    )
-
     # HIGHLIGHT EXPIRATION DATE - subtle colored band only (no icons/symbols)
     if highlight_idx is not None:
         structure = (highlight_structure or "").strip().upper()

@@ -22,22 +22,33 @@ dash.register_page(__name__, path='/unusual', name='Unusual Volume')
 
 default_db = 'options.db'
 
+MONEY_FMT = Format(
+    symbol=Symbol.yes,
+    symbol_prefix='$',
+    group=Group.yes,
+    group_delimiter=',',
+    scheme=Scheme.fixed,
+    precision=0
+)
+
 
 def get_unusual_report(db_path=default_db) -> pd.DataFrame:
     """
-    Returns a ranked, grouped unusual-options view:
-      - 1 row per (ticker, expiration_date)
-      - structure determined by strike vs spot_price with precedence:
-          * CALL above spot => BULLISH (wins)
-          * PUT below spot  => BEARISH
-          * PUT above spot  => BEARISH (watch)
-      - ranking:
-          rank_score = side_spent * dte_factor * concentration_factor
+    Returns a ranked unusual-options view with one row per (ticker, expiration_date).
 
-        where:
-          side_spent = bullish-premium if BULLISH else bearish-premium if BEARISH
-          dte_factor rewards farther expirations vs peers
-          concentration_factor rewards expiries that dominate a ticker’s premium across expirations
+    Columns:
+        ticker, expiration_date, spot_price, DTE,
+        call_spent, put_spent, total_spent, rank_score
+
+    Ranking formula:
+        rank_score = total_spent * dte_factor * spot_factor
+
+    Where:
+        dte_factor   = 1 + 0.50 * dte_pct     (farther expiry → higher)
+        spot_factor  = 1 + 0.50 * (1-spot_pct) (lower spot price → higher)
+
+    Both factors are global percentile ranks across all rows so neither
+    dominates the other regardless of raw magnitude.
     """
     conn = sqlite3.connect(db_path)
     df = pd.read_sql_query(
@@ -46,10 +57,6 @@ def get_unusual_report(db_path=default_db) -> pd.DataFrame:
             u.ticker,
             u.expiration_date,
             u.side,
-            u.strike,
-            u.volume,
-            u.openInterest,
-            u.unusualness,
             u.total_spent,
             oc.spot_price
         FROM unusual_volume_report u
@@ -64,96 +71,66 @@ def get_unusual_report(db_path=default_db) -> pd.DataFrame:
     if df.empty:
         return df
 
-    # -----------------------------
-    # Parse / normalize
-    # -----------------------------
+    # ── Normalize types ───────────────────────────────────────────────────
     df["expiration_date"] = pd.to_datetime(df["expiration_date"], errors="coerce")
-    df["side_u"] = df["side"].astype(str).str.strip().str.upper()
-    df["strike"] = pd.to_numeric(df["strike"], errors="coerce")
-    df["spot_price"] = pd.to_numeric(df["spot_price"], errors="coerce")
-    df["total_spent"] = pd.to_numeric(df["total_spent"], errors="coerce").fillna(0.0)
+    df["side"]            = df["side"].astype(str).str.strip().str.lower()
+    df["total_spent"]     = pd.to_numeric(df["total_spent"],  errors="coerce").fillna(0.0)
+    df["spot_price"]      = pd.to_numeric(df["spot_price"],   errors="coerce")
 
-    # Compute DTE (business days)
+    # ── DTE (business days to expiry) ─────────────────────────────────────
     today = np.datetime64(pd.Timestamp.today().normalize(), 'D')
-    exp = df["expiration_date"].values.astype("datetime64[D]")
-    df["DTE"] = np.busday_count(today, exp)
+    df["DTE"] = np.busday_count(today, df["expiration_date"].values.astype("datetime64[D]"))
 
-    # Format date for display
-    df["expiration_date"] = df["expiration_date"].dt.strftime("%Y-%m-%d")
-
-    # -----------------------------
-    # Spot-based signal rules
-    # -----------------------------
-    spot_ok = df["spot_price"].notna() & (df["spot_price"] > 0)
-
-    call_above = spot_ok & (df["side_u"] == "CALL") & (df["strike"] > df["spot_price"])
-    put_below  = spot_ok & (df["side_u"] == "PUT")  & (df["strike"] < df["spot_price"])
-
-    # PUT above spot: split by how deep ITM it is.
-    # A PUT struck >DEEP_ITM_THRESHOLD above spot is almost certainly deep-ITM
-    # premium collection (synthetic long / wheel), NOT a directional bearish bet.
-    # Tune DEEP_ITM_THRESHOLD to taste (default 0.25 = 25% above spot).
-    DEEP_ITM_THRESHOLD = 0.25
-    put_above_raw    = spot_ok & (df["side_u"] == "PUT") & (df["strike"] > df["spot_price"])
-    strike_pct_above = (df["strike"] - df["spot_price"]) / df["spot_price"]
-    put_deep_itm     = put_above_raw & (strike_pct_above >= DEEP_ITM_THRESHOLD)  # reclassify -> BULLISH
-    put_above        = put_above_raw & (strike_pct_above <  DEEP_ITM_THRESHOLD)  # stays BEARISH
-
-    # Score rows (we'll group to 1 row per ticker+expiry)
-    df["bull_spent"] = df["total_spent"].where(call_above | put_deep_itm, 0.0)
-    df["bear_spent"] = df["total_spent"].where(put_below | put_above, 0.0)
-
-    # Drop rows that don't match any of the patterns
-    df = df[(call_above | put_below | put_above | put_deep_itm)].copy()
-    if df.empty:
-        return df
-
-    # -----------------------------
-    # Group to one row per ticker+expiry
-    # -----------------------------
-    g = df.groupby(["ticker", "expiration_date"], as_index=False).agg(
-        spot_price=("spot_price", "max"),
-        bull_spent=("bull_spent", "sum"),
-        bear_spent=("bear_spent", "sum"),
-        DTE=("DTE", "min"),
+    # ── Pivot: one row per ticker+expiry, call_spent / put_spent columns ──
+    call_df = (
+        df[df["side"] == "call"]
+        .groupby(["ticker", "expiration_date"], as_index=False)
+        .agg(call_spent=("total_spent", "sum"), spot_price=("spot_price", "max"), DTE=("DTE", "min"))
+    )
+    put_df = (
+        df[df["side"] == "put"]
+        .groupby(["ticker", "expiration_date"], as_index=False)
+        .agg(put_spent=("total_spent", "sum"))
     )
 
-    # Precedence: if bullish-call-above exists, structure is bullish
-    g["structure"] = np.where(
-        g["bull_spent"] > 0, "BULLISH",
-        np.where(g["bear_spent"] > 0, "BEARISH", "NEUTRAL")
-    )
+    g = pd.merge(call_df, put_df, on=["ticker", "expiration_date"], how="outer")
 
-    # -----------------------------
-    # Ranking components
-    # -----------------------------
-    # Base "winning-side" premium
-    g["side_spent"] = np.where(g["structure"] == "BULLISH", g["bull_spent"], g["bear_spent"])
-    g["side_spent"] = pd.to_numeric(g["side_spent"], errors="coerce").fillna(0.0)
+    # Fill sides that had no unusual rows with 0
+    g["call_spent"] = g["call_spent"].fillna(0.0)
+    g["put_spent"]  = g["put_spent"].fillna(0.0)
 
-    # 1) DTE factor: farther out = stronger vs peers (smooth percentile)
-    dte_pct = g["DTE"].rank(pct=True).fillna(0.0)      # 0..1
-    dte_factor = 1.0 + 0.50 * dte_pct                  # up to +50%
+    # Carry spot/DTE across from whichever side had data
+    if "spot_price" not in g.columns:
+        g["spot_price"] = np.nan
+    if "DTE" not in g.columns:
+        g["DTE"] = 0
 
-    # 2) Concentration factor:
-    #    "How big is this expiry's premium vs other expiries for this ticker?"
-    ticker_total = g.groupby("ticker")["side_spent"].transform("sum").replace(0, np.nan)
-    g["premium_share"] = (g["side_spent"] / ticker_total).fillna(0.0)  # 0..1
+    g["total_spent"] = g["call_spent"] + g["put_spent"]
+    g = g[g["total_spent"] > 0].copy()
 
-    # Use within-ticker percentile of premium_share so each ticker is judged against itself.
-    share_pct = g.groupby("ticker")["premium_share"].rank(pct=True).fillna(0.0)  # 0..1
-    concentration_factor = 1.0 + 0.60 * share_pct                                # up to +60%
+    if g.empty:
+        return g
 
-    # Final rank score
-    g["rank_score"] = g["side_spent"] * dte_factor * concentration_factor
+    # ── Ranking ───────────────────────────────────────────────────────────
+    # Farther expiry → higher rank
+    dte_pct    = g["DTE"].rank(pct=True).fillna(0.0)
+    dte_factor = 1.0 + 0.50 * dte_pct                   # up to +50%
 
-    # Sort by strength (not expiry)
-    g = g.sort_values(["rank_score"], ascending=False).reset_index(drop=True)
+    # Lower spot price → higher rank  (invert the percentile)
+    spot_pct    = g["spot_price"].rank(pct=True).fillna(0.5)
+    spot_factor = 1.0 + 0.50 * (1.0 - spot_pct)         # up to +50%
 
-    # Optional: keep debug columns (hidden in table)
-    g["dte_factor"] = dte_factor.round(3)
-    g["concentration_factor"] = concentration_factor.round(3)
-    g["premium_share_pct"] = (g["premium_share"] * 100.0).round(1)
+    g["rank_score"] = g["total_spent"] * dte_factor * spot_factor
+
+    # Keep debug columns (hidden in table)
+    g["dte_factor"]  = dte_factor.round(3)
+    g["spot_factor"] = spot_factor.round(3)
+
+    # Sort strongest first
+    g = g.sort_values("rank_score", ascending=False).reset_index(drop=True)
+
+    # Format expiry for display after all date math is done
+    g["expiration_date"] = g["expiration_date"].dt.strftime("%Y-%m-%d")
 
     return g
 
@@ -161,8 +138,8 @@ def get_unusual_report(db_path=default_db) -> pd.DataFrame:
 def layout():
     return html.Div([
         html.P(
-            "* Focus: CALLS above spot (bullish priority), PUTS below spot (bearish), PUTS above spot (bearish watch). "
-            "Ranked by premium spent + farther expiries + premium concentration vs other expiries for the same ticker.",
+            "* Ranked by total premium spent × farther expiry × lower spot price. "
+            "Call $ and Put $ show the raw unusual premium on each side independently.",
             style={
                 "fontSize": "11px",
                 "fontStyle": "italic",
@@ -172,7 +149,7 @@ def layout():
         ),
 
         html.Div([
-            # Left panel: search + table
+            # ── Left panel: search + table ──────────────────────────────
             html.Div([
                 dcc.Input(
                     id='ticker-search',
@@ -185,66 +162,44 @@ def layout():
                 dash_table.DataTable(
                     id='unusual-table',
                     columns=[
-                        {'name': 'Ticker', 'id': 'ticker'},
-                        {'name': 'Expiry', 'id': 'expiration_date'},
-                        {'name': 'Type',   'id': 'structure'},
-
-                        {
-                            'name': 'Rank $',
-                            'id': 'rank_score',
-                            'type': 'numeric',
-                            'format': Format(
-                                symbol=Symbol.yes,
-                                symbol_prefix='$',
-                                group=Group.yes,
-                                group_delimiter=',',
-                                scheme=Scheme.fixed,
-                                precision=0
-                            )
-                        },
-                        {
-                            'name': 'Bull $',
-                            'id': 'bull_spent',
-                            'type': 'numeric',
-                            'format': Format(
-                                symbol=Symbol.yes,
-                                symbol_prefix='$',
-                                group=Group.yes,
-                                group_delimiter=',',
-                                scheme=Scheme.fixed,
-                                precision=0
-                            )
-                        },
-                        {
-                            'name': 'Bear $',
-                            'id': 'bear_spent',
-                            'type': 'numeric',
-                            'format': Format(
-                                symbol=Symbol.yes,
-                                symbol_prefix='$',
-                                group=Group.yes,
-                                group_delimiter=',',
-                                scheme=Scheme.fixed,
-                                precision=0
-                            )
-                        },
-
-                        # Spot: fixed 2 decimals
+                        {'name': 'Ticker',  'id': 'ticker'},
+                        {'name': 'Expiry',  'id': 'expiration_date'},
                         {
                             'name': 'Spot',
                             'id': 'spot_price',
                             'type': 'numeric',
                             'format': Format(scheme=Scheme.fixed, precision=2)
                         },
-
-                        {'name': 'DTE', 'id': 'DTE', 'type': 'numeric'},
-
-                        # Debug (hidden)
-                        {'name': 'Share %', 'id': 'premium_share_pct', 'type': 'numeric'},
-                        {'name': 'DTE x', 'id': 'dte_factor', 'type': 'numeric'},
-                        {'name': 'Conc x', 'id': 'concentration_factor', 'type': 'numeric'},
+                        {
+                            'name': 'Call $',
+                            'id': 'call_spent',
+                            'type': 'numeric',
+                            'format': MONEY_FMT
+                        },
+                        {
+                            'name': 'Put $',
+                            'id': 'put_spent',
+                            'type': 'numeric',
+                            'format': MONEY_FMT
+                        },
+                        {
+                            'name': 'Total $',
+                            'id': 'total_spent',
+                            'type': 'numeric',
+                            'format': MONEY_FMT
+                        },
+                        {
+                            'name': 'Rank $',
+                            'id': 'rank_score',
+                            'type': 'numeric',
+                            'format': MONEY_FMT
+                        },
+                        # Hidden debug
+                        {'name': 'DTE',        'id': 'DTE',         'type': 'numeric'},
+                        {'name': 'DTE x',      'id': 'dte_factor',  'type': 'numeric'},
+                        {'name': 'Spot x',     'id': 'spot_factor', 'type': 'numeric'},
                     ],
-                    hidden_columns=['DTE', 'premium_share_pct', 'dte_factor', 'concentration_factor'],
+                    hidden_columns=['DTE', 'dte_factor', 'spot_factor'],
                     data=[],
                     page_size=20,
                     sort_action='native',
@@ -254,33 +209,13 @@ def layout():
                     style_cell=UNUSUAL_STYLE_CELL,
                     style_cell_conditional=UNUSUAL_STYLE_CELL_CONDITIONAL,
                     style_header=UNUSUAL_STYLE_HEADER,
-
-                    # Add explicit bullish/bearish “boxes” (overrides theme if needed)
-                    style_data_conditional=(
-                        UNUSUAL_STYLE_DATA_CONDITIONAL
-                        + [
-                            {
-                                "if": {"filter_query": '{structure} = "BULLISH"', "column_id": "structure"},
-                                "backgroundColor": "#32a852",
-                                "color": "#ffffff",
-                                "fontWeight": "bold",
-                                "textAlign": "center",
-                            },
-                            {
-                                "if": {"filter_query": '{structure} = "BEARISH"', "column_id": "structure"},
-                                "backgroundColor": "#de3557",
-                                "color": "#ffffff",
-                                "fontWeight": "bold",
-                                "textAlign": "center",
-                            },
-                        ]
-                    )
+                    style_data_conditional=UNUSUAL_STYLE_DATA_CONDITIONAL,
                 )
             ],
             className="panel",
             style={'flex': '1', 'paddingRight': '20px'}),
 
-            # Right panel: preview graph
+            # ── Right panel: preview graph ───────────────────────────────
             html.Div([
                 html.H3("Ticker Preview", style={'textAlign': 'center'}),
                 dcc.Graph(
@@ -297,7 +232,7 @@ def layout():
     ], style={'padding': '20px'})
 
 
-# Populate & filter the table data
+# ── Populate & filter table ───────────────────────────────────────────────────
 @dash.callback(
     Output('unusual-table', 'data'),
     Input('ticker-search', 'value')
@@ -305,7 +240,6 @@ def layout():
 def update_unusual_data(ticker_search):
     df = get_unusual_report()
 
-    # Optional: ignore super-near expiries
     if not df.empty:
         df = df[df["DTE"] >= 2].copy()
 
@@ -319,7 +253,7 @@ def update_unusual_data(ticker_search):
     return df.to_dict('records')
 
 
-# Preview callback
+# ── Preview graph on row click ────────────────────────────────────────────────
 @dash.callback(
     Output('unusual-preview-graph', 'figure'),
     Input('unusual-table', 'active_cell'),
@@ -333,16 +267,15 @@ def preview_unusual(active_cell, rows, page_current, page_size):
         return placeholder_fig("Pick a row to see the chain")
 
     page_current = page_current or 0
-    page_size = page_size or 20
-    abs_idx = page_current * page_size + active_cell['row']
+    page_size    = page_size    or 20
+    abs_idx      = page_current * page_size + active_cell['row']
 
     if abs_idx < 0 or abs_idx >= len(rows):
         return placeholder_fig("Pick a row to see the chain")
 
-    row = rows[abs_idx]
+    row    = rows[abs_idx]
     symbol = row.get('ticker')
     expiry = row.get('expiration_date')
-    structure = (row.get('structure') or "").strip().upper()
 
     if not symbol:
         return placeholder_fig("Pick a row to see the chain")
@@ -352,7 +285,6 @@ def preview_unusual(active_cell, rows, page_current, page_size):
             symbol=symbol,
             show_unusual=True,
             highlight_expiry=expiry,
-            highlight_structure=structure,
             view_mode="premium"
         )
     except Exception:

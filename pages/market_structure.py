@@ -1,20 +1,39 @@
 """
-Top Plays page - displays ranked tickers based on market structure analysis.
-Shows call/put positioning with preview charts and filtering capabilities.
+Top Plays page – premium displacement + imbalance ranking.
 
-PREMIUM-ONLY VERSION:
-- Removes OI ranking UI and branching.
-- Keeps OI data in the DB (and uses it for filtering / context).
-- Ranks using premium-based score + your above/below-spot rule + volume wrinkle + "especially" boost.
+Two signals drive rank:
+
+  1. DISPLACEMENT SCORE
+     For each of the top-3 call and top-3 put strikes (ranked by OI),
+     compute (strike / spot − 1) × premium and sum all six terms.
+       • Positive total  → BULLISH (net premium sits above spot)
+       • Negative total  → BEARISH (net premium sits below spot)
+     This rewards the VKTX / NTNX / MSFT pattern where even the largest
+     PUT strikes are well above spot, making 3–4 of 6 contracts above-spot
+     by a wide margin.
+
+  2. IMBALANCE SCORE
+     abs(total_call_prem − total_put_prem) / (total + 1), range 0→1.
+     Rewards the UUUU pattern where one side dwarfs the other (~$50M calls
+     vs ~$370k puts → imbalance ≈ 0.986).
+
+Final rank:
+  score = abs(displacement) × imbalance_boost × total_prem_boost × dte_factor
+
+  imbalance_boost  = 1 + 0.80 × imbalance_pct_rank   (up to +80%)
+  total_prem_boost = 1 + 0.40 × total_prem_pct_rank   (up to +40%)
+  dte_factor       = 1 + 0.30 × dte_pct_rank          (up to +30%)
 """
 
 import logging
 from pathlib import Path
 
 import dash
+import numpy as np
 import pandas as pd
 import sqlite3
 from dash import html, dcc, dash_table, Input, Output, State
+from dash.dash_table.Format import Format, Group, Scheme, Symbol
 
 from option_project_x.themes.app_theme import (
     TABLE_STYLE_CELL,
@@ -26,27 +45,29 @@ from option_project_x.themes.app_theme import (
 )
 from option_project_x.scripts.utils import make_option_chain_figure
 
-# Configure logging
 logger = logging.getLogger(__name__)
 
-# Register page
 dash.register_page(__name__, path="/market-structure", name="Top Plays")
 
-# Use Path for cross-platform compatibility
 SQLITE_DB_PATH = Path("options.db")
 
-# Month abbreviations
 MONTH_NAMES = {
     '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr',
     '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug',
     '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'
 }
 
+MONEY_FMT = Format(
+    symbol=Symbol.yes,
+    symbol_prefix='$',
+    group=Group.yes,
+    group_delimiter=',',
+    scheme=Scheme.fixed,
+    precision=0
+)
+
 
 def format_month_display(yyyy_mm: str) -> str:
-    """
-    Convert YYYY-MM format to readable month name format.
-    """
     try:
         year, month = yyyy_mm.split('-')
         return f"{MONTH_NAMES.get(month, month)} {year}"
@@ -56,25 +77,16 @@ def format_month_display(yyyy_mm: str) -> str:
 
 def load_market_structure() -> pd.DataFrame:
     """
-    Load market structure data from database using PREMIUM ranking only.
-
-    Notes:
-      - Keeps all OI fields in the DB untouched (option_chain still stores OI).
-      - Uses OI sums as a quality filter (MIN_SIDE_OI) to avoid illiquid noise.
-      - Applies your above/below-spot override for structure classification.
-      - Applies volume wrinkle (call_volume & put_volume) when both strikes are on same side of spot.
-      - Premium score includes "especially" boost:
-          * bullish (both_above): large PUT premium above spot
-          * bearish (both_below): large CALL premium below spot
+    Load and rank option chain data using displacement + imbalance signals.
+    See module docstring for formula details.
     """
     if not SQLITE_DB_PATH.exists():
         logger.warning(f"Database not found at {SQLITE_DB_PATH}")
         return pd.DataFrame()
 
-    # Minimum days to expiration for top plays
     MIN_DTE_FOR_TOP_PLAYS = 30
-    # Minimum OI on either call or put side for valid pairing (quality filter)
-    MIN_SIDE_OI = 15000
+    # Lowered from 15k — premium ranking already filters noise
+    MIN_SIDE_OI = 5000
 
     try:
         with sqlite3.connect(str(SQLITE_DB_PATH)) as conn:
@@ -83,38 +95,30 @@ def load_market_structure() -> pd.DataFrame:
                 SELECT
                   ms.ticker           AS symbol,
                   ms.expiration_date,
-                  ms.structure,
-                  ms.pct_diff,
-                  ms.avg_oi,
                   ms.days_to_expiry,
                   ms.pairedness,
+                  ms.pct_diff,
+                  ms.avg_oi,
                   ms.final_score,
 
+                  oc.spot_price,
                   oc.call_OI_sum,
                   oc.put_OI_sum,
 
-                  -- top OI strikes (used for above/below spot logic)
-                  oc.call_strike_OI,
-                  oc.put_strike_OI,
+                  -- Top-3 call strikes + premiums (by OI)
+                  oc.call_strike_OI,       oc.call_premium_OI,
+                  oc.call_strike_OI_2nd,   oc.call_premium_OI_2nd,
+                  oc.call_strike_OI_3rd,   oc.call_premium_OI_3rd,
 
-                  -- wrinkle: volumes for top OI strikes
-                  oc.call_volume_OI,
-                  oc.put_volume_OI,
+                  -- Top-3 put strikes + premiums (by OI)
+                  oc.put_strike_OI,        oc.put_premium_OI,
+                  oc.put_strike_OI_2nd,    oc.put_premium_OI_2nd,
+                  oc.put_strike_OI_3rd,    oc.put_premium_OI_3rd
 
-                  -- premium at top OI strikes (already stored)
-                  oc.call_premium_OI,
-                  oc.put_premium_OI,
-
-                  -- spot price stored at ingest time
-                  oc.spot_price,
-
-                  -- OTM chain-wide premium totals (skew signal)
-                  oc.otm_call_premium_total,
-                  oc.otm_put_premium_total
                 FROM market_structure_report ms
                 LEFT JOIN option_chain oc
                   ON ms.ticker = oc.ticker
-                  AND ms.expiration_date = oc.expiration_date
+                 AND ms.expiration_date = oc.expiration_date
                 WHERE ms.days_to_expiry >= {MIN_DTE_FOR_TOP_PLAYS}
                   AND (oc.call_OI_sum >= {MIN_SIDE_OI} OR oc.put_OI_sum >= {MIN_SIDE_OI})
                 """,
@@ -128,96 +132,81 @@ def load_market_structure() -> pd.DataFrame:
     if df.empty:
         return df
 
-    # Format dates
     df["expiration_date"] = df["expiration_date"].dt.strftime("%Y-%m-%d")
 
-    # Normalize structure column for consistent filtering
-    df["structure"] = (
-        df["structure"]
-        .astype(str)
-        .str.strip()
-        .str.upper()
+    # ── Numeric safety ────────────────────────────────────────────────────
+    prem_cols = [
+        "call_premium_OI",     "call_premium_OI_2nd",  "call_premium_OI_3rd",
+        "put_premium_OI",      "put_premium_OI_2nd",   "put_premium_OI_3rd",
+    ]
+    strike_cols = [
+        "call_strike_OI",      "call_strike_OI_2nd",   "call_strike_OI_3rd",
+        "put_strike_OI",       "put_strike_OI_2nd",    "put_strike_OI_3rd",
+    ]
+    for c in prem_cols + strike_cols:
+        df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
+
+    spot = pd.to_numeric(df["spot_price"], errors="coerce").replace(0, np.nan)
+
+    # ── Signal 1: Displacement score ──────────────────────────────────────
+    # (strike / spot − 1) × premium  for each of the 6 top-OI contracts.
+    # Positive term = that contract's strike sits above spot.
+    # Summing all six: a stock where even the largest puts are above spot
+    # (VKTX / NTNX pattern) produces a strongly positive total.
+    def displacement(strike_col, prem_col):
+        return ((df[strike_col] / spot) - 1.0) * df[prem_col]
+
+    displacement_score = (
+        displacement("call_strike_OI",     "call_premium_OI")
+        + displacement("call_strike_OI_2nd", "call_premium_OI_2nd")
+        + displacement("call_strike_OI_3rd", "call_premium_OI_3rd")
+        + displacement("put_strike_OI",      "put_premium_OI")
+        + displacement("put_strike_OI_2nd",  "put_premium_OI_2nd")
+        + displacement("put_strike_OI_3rd",  "put_premium_OI_3rd")
+    ).fillna(0.0)
+
+    # Direction → structure
+    df["structure"] = np.where(displacement_score >= 0, "BULLISH", "BEARISH")
+
+    # ── Signal 2: Side imbalance ──────────────────────────────────────────
+    # How extreme is the call vs put premium split?
+    # 0 = perfectly balanced, 1 = entirely one-sided (UUUU: ~0.986)
+    total_call_prem = (
+        df["call_premium_OI"] + df["call_premium_OI_2nd"] + df["call_premium_OI_3rd"]
+    )
+    total_put_prem = (
+        df["put_premium_OI"] + df["put_premium_OI_2nd"] + df["put_premium_OI_3rd"]
+    )
+    total_prem = total_call_prem + total_put_prem
+
+    imbalance = (
+        (total_call_prem - total_put_prem).abs() / total_prem.replace(0, np.nan)
+    ).fillna(0.0)
+
+    # ── Ranking ───────────────────────────────────────────────────────────
+    # All multipliers are percentile-ranked so no single factor can dominate
+    # due to raw magnitude differences between large-cap and small-cap names.
+
+    disp_abs_rank  = displacement_score.abs().rank(pct=True).fillna(0.0)
+    imbalance_rank = imbalance.rank(pct=True).fillna(0.0)
+    total_prem_rank = total_prem.rank(pct=True).fillna(0.0)
+    dte_rank       = df["days_to_expiry"].rank(pct=True).fillna(0.0)
+
+    imbalance_boost   = 1.0 + 0.80 * imbalance_rank   # up to +80%
+    total_prem_boost  = 1.0 + 0.40 * total_prem_rank  # up to +40%
+    dte_factor        = 1.0 + 0.30 * dte_rank          # up to +30%
+
+    # Primary driver is the abs displacement (how far + how much premium).
+    # Imbalance boost elevates the UUUU one-sided extreme.
+    # Total prem boost elevates large absolute positioning.
+    # DTE factor rewards longer-dated conviction.
+    score_for_rank = (
+        displacement_score.abs()
+        * imbalance_boost
+        * total_prem_boost
+        * dte_factor
     )
 
-    # -----------------------------
-    # Above/Below Spot Structure (Premium mode still uses this)
-    # -----------------------------
-    # Your rule:
-    # - Both call & put strikes ABOVE spot => bullish
-    # - Both call & put strikes BELOW spot => bearish
-    # - Otherwise keep base ms.structure
-    spot_ok = df["spot_price"].notna() & (df["spot_price"] > 0)
-
-    call_above = spot_ok & (df["call_strike_OI"] > df["spot_price"])
-    put_above = spot_ok & (df["put_strike_OI"] > df["spot_price"])
-
-    both_above = call_above & put_above
-    both_below = spot_ok & (~call_above) & (~put_above)
-
-    df.loc[both_above, "structure"] = "BULLISH"
-    df.loc[both_below, "structure"] = "BEARISH"
-
-    # -----------------------------
-    # Volume wrinkle (Premium ranking)
-    # “Large call_volume AND put_volume” boosts score IF both strikes are on same side of spot
-    # -----------------------------
-    call_vol = df["call_volume_OI"].fillna(0).astype(float)
-    put_vol = df["put_volume_OI"].fillna(0).astype(float)
-
-    # geometric mean rewards “both are large”
-    vol_metric = (call_vol * put_vol) ** 0.5
-    vol_rank = vol_metric.rank(pct=True).fillna(0.0)
-
-    apply_vol_bonus = both_above | both_below
-    vol_boost = 0.25 * vol_rank.where(apply_vol_bonus, 0.0)  # up to +25%
-
-    # -----------------------------
-    # Premium-based ranking score
-    # base = abs(pct_diff) * avg_premium * (1 + dte/365) * (1 + pairedness)
-    # -----------------------------
-    call_prem = df["call_premium_OI"].fillna(0).astype(float)
-    put_prem = df["put_premium_OI"].fillna(0).astype(float)
-    avg_prem = (call_prem + put_prem) / 2.0
-
-    base = (
-        df["pct_diff"].abs().fillna(0)
-        * avg_prem
-        * (1.0 + df["days_to_expiry"].fillna(0) / 365.0)
-        * (1.0 + df["pairedness"].fillna(0))
-    )
-
-    # "Especially" boosts:
-    # - bullish (both_above): large PUT premium above spot => more bullish
-    # - bearish (both_below): large CALL premium below spot => more bearish
-    inv_metric = (
-        put_prem.where(both_above, 0.0) +
-        call_prem.where(both_below, 0.0)
-    )
-    inv_rank = inv_metric.rank(pct=True).fillna(0.0)
-    inv_boost = 0.35 * inv_rank  # up to +35%
-
-    # -----------------------------
-    # Chain-wide premium skew boost
-    # Rewards chains where premium is heavily one-sided OTM
-    # e.g. $100M OTM calls vs $5M OTM puts => very bullish skew
-    # -----------------------------
-    otm_call_total = df["otm_call_premium_total"].fillna(0).astype(float) if "otm_call_premium_total" in df.columns else pd.Series(0.0, index=df.index)
-    otm_put_total  = df["otm_put_premium_total"].fillna(0).astype(float)  if "otm_put_premium_total"  in df.columns else pd.Series(0.0, index=df.index)
-    chain_total = otm_call_total + otm_put_total
-
-    # Skew: +1.0 = all calls, -1.0 = all puts, 0 = balanced
-    # Safe divide — avoid div/0 on illiquid chains
-    skew = (otm_call_total - otm_put_total) / chain_total.where(chain_total > 0, other=1.0)
-    skew = skew.where(chain_total > 0, other=0.0)  # zero out where no data
-
-    # Abs skew rank: reward chains that are heavily skewed EITHER direction
-    # (you already know direction from structure; here we reward conviction)
-    skew_rank = skew.abs().rank(pct=True).fillna(0.0)
-    skew_boost = 0.30 * skew_rank  # up to +30% boost
-
-    score_for_rank = base * (1.0 + vol_boost) * (1.0 + inv_boost) * (1.0 + skew_boost)
-
-    # Compute ranks
     total_n = len(df)
     if total_n > 0:
         ranks = score_for_rank.rank(ascending=False, method="dense").astype(int)
@@ -227,67 +216,57 @@ def load_market_structure() -> pd.DataFrame:
         df["rank_numeric"] = 0
         df["final_rank"] = ""
 
-    # Sort by rank
+    # ── Expose derived columns for table ─────────────────────────────────
+    df["total_call_prem"] = total_call_prem.round(0).astype(int)
+    df["total_put_prem"]  = total_put_prem.round(0).astype(int)
+    df["imbalance_pct"]   = (imbalance * 100).round(1)
+
+    # Debug (hidden)
+    df["score_for_rank"]      = score_for_rank.round(2)
+    df["displacement_score"]  = displacement_score.round(0)
+
     df = df.sort_values("rank_numeric")
-
-    # Keep for debugging (hidden in table)
-    df["score_for_rank"] = score_for_rank.round(2)
-
-    # Drop join-only OI columns (not displayed)
     df = df.drop(columns=["call_OI_sum", "put_OI_sum"], errors="ignore")
-
     return df
 
 
 def get_month_options(df: pd.DataFrame, search_term: str = "") -> list:
-    """
-    Generate dropdown options for month filtering with counts.
-    """
     if df.empty:
         return []
-
     if search_term:
         term = search_term.strip().upper()
         df = df[df["symbol"].str.upper().str.contains(term, na=False)]
-
+    df = df.copy()
     df["expiry_month"] = df["expiration_date"].str[:7]
     months = sorted(df["expiry_month"].dropna().unique())
-
-    options = []
-    for month in months:
-        count = len(df[df['expiry_month'] == month])
-        readable_month = format_month_display(month)
-        options.append({
-            "label": f"{readable_month} ({count})",
-            "value": month
-        })
-
-    return options
+    return [
+        {
+            "label": f"{format_month_display(m)} ({len(df[df['expiry_month'] == m])})",
+            "value": m
+        }
+        for m in months
+    ]
 
 
 def filter_data(df: pd.DataFrame, search_term: str = "", selected_month: str = "") -> pd.DataFrame:
-    """
-    Apply search and month filters to DataFrame.
-    """
     if df.empty:
         return df
-
     if search_term:
         term = search_term.strip().upper()
         df = df[df["symbol"].str.upper().str.contains(term, na=False)]
-
     if selected_month:
+        df = df.copy()
         df["expiry_month"] = df["expiration_date"].str[:7]
-        df = df[df["expiry_month"] == selected_month]
-        df = df.drop(columns=["expiry_month"], errors="ignore")
-
+        df = df[df["expiry_month"] == selected_month].drop(columns=["expiry_month"], errors="ignore")
     return df.sort_values("rank_numeric")
 
 
 layout = html.Div([
     html.Div([
         html.P(
-            "Premium-ranked Top Plays (uses premium concentration + structure + volume wrinkle)",
+            "Ranked by premium displacement (how far above/below spot the top strikes sit, "
+            "weighted by premium) × imbalance (how one-sided call vs put premium is) × "
+            "total premium × DTE.",
             style={
                 "fontSize": "11px",
                 "fontStyle": "italic",
@@ -302,186 +281,170 @@ layout = html.Div([
         ),
 
         html.Div([
-            # Left panel: filters + table
+            # ── Left panel: filters + table ───────────────────────────────
             html.Div([
-                # Filter controls
                 html.Div([
                     # Month filter
                     html.Div([
                         html.Span("Month:", style={
-                            "fontSize": "11px",
-                            "fontWeight": "bold",
-                            "color": "white",
-                            "marginRight": "6px",
-                            "lineHeight": "28px"
+                            "fontSize": "11px", "fontWeight": "bold",
+                            "color": "white", "marginRight": "6px", "lineHeight": "28px"
                         }),
                         dcc.Dropdown(
                             id="ms-month-dropdown",
-                            options=[],
-                            value=None,
-                            placeholder="All Months",
+                            options=[], value=None, placeholder="All Months",
                             clearable=True,
-                            style={
-                                "width": "140px",
-                                "fontSize": "11px",
-                                "minHeight": "28px"
-                            },
+                            style={"width": "140px", "fontSize": "11px", "minHeight": "28px"},
                             className="compact-dropdown"
                         )
-                    ], style={
-                        "display": "flex",
-                        "alignItems": "center",
-                        "marginRight": "15px"
-                    }),
+                    ], style={"display": "flex", "alignItems": "center", "marginRight": "15px"}),
 
-                    # Search input
+                    # Search
                     html.Div([
                         html.Span("Search:", style={
-                            "fontSize": "11px",
-                            "fontWeight": "bold",
-                            "color": "white",
-                            "marginRight": "6px",
-                            "lineHeight": "28px"
+                            "fontSize": "11px", "fontWeight": "bold",
+                            "color": "white", "marginRight": "6px", "lineHeight": "28px"
                         }),
                         dcc.Input(
-                            id="ms-search",
-                            type="text",
-                            value="",
-                            placeholder="Ticker...",
-                            debounce=True,
+                            id="ms-search", type="text", value="",
+                            placeholder="Ticker...", debounce=True,
                             style={
-                                "width": "120px",
-                                "padding": "4px 8px",
-                                "borderRadius": "4px",
-                                "border": "1px solid #495057",
-                                "backgroundColor": "#495057",
-                                "color": "white",
-                                "fontSize": "11px",
-                                "height": "28px"
+                                "width": "120px", "padding": "4px 8px",
+                                "borderRadius": "4px", "border": "1px solid #495057",
+                                "backgroundColor": "#495057", "color": "white",
+                                "fontSize": "11px", "height": "28px"
                             }
                         )
-                    ], style={
-                        "display": "flex",
-                        "alignItems": "center"
-                    })
+                    ], style={"display": "flex", "alignItems": "center"})
                 ], style={
-                    "display": "flex",
-                    "alignItems": "center",
-                    "backgroundColor": "#343a40",
-                    "padding": "8px 12px",
-                    "borderRadius": "4px",
-                    "marginBottom": "10px",
+                    "display": "flex", "alignItems": "center",
+                    "backgroundColor": "#343a40", "padding": "8px 12px",
+                    "borderRadius": "4px", "marginBottom": "10px",
                     "border": "1px solid #495057"
                 }),
 
-                # Data table
                 dash_table.DataTable(
                     id="ms-table",
                     columns=[
-                        {"name": "Ticker", "id": "symbol"},
-                        {"name": "Expiry", "id": "expiration_date"},
-                        {"name": "Type", "id": "structure"},
-                        {"name": "% Diff", "id": "pct_diff"},
-                        {"name": "Avg OI", "id": "avg_oi"},
-                        {"name": "DTE", "id": "days_to_expiry"},
-                        {"name": "C:P", "id": "pairedness"},
-                        {"name": "Score", "id": "final_score"},
+                        {"name": "Ticker",   "id": "symbol"},
+                        {"name": "Expiry",   "id": "expiration_date"},
+                        {"name": "Type",     "id": "structure"},
+                        {
+                            "name": "Call $",
+                            "id": "total_call_prem",
+                            "type": "numeric",
+                            "format": MONEY_FMT
+                        },
+                        {
+                            "name": "Put $",
+                            "id": "total_put_prem",
+                            "type": "numeric",
+                            "format": MONEY_FMT
+                        },
+                        {
+                            "name": "Imbal %",
+                            "id": "imbalance_pct",
+                            "type": "numeric",
+                            "format": Format(scheme=Scheme.fixed, precision=1)
+                        },
                         {"name": "Rank", "id": "final_rank"},
+
+                        # Hidden debug
+                        {"name": "DTE",         "id": "days_to_expiry",     "type": "numeric"},
+                        {"name": "C:P",         "id": "pairedness",         "type": "numeric"},
+                        {"name": "Score",       "id": "score_for_rank",     "type": "numeric"},
+                        {"name": "Displace $",  "id": "displacement_score", "type": "numeric"},
+                        {"name": "% Diff",      "id": "pct_diff",           "type": "numeric"},
+                        {"name": "Avg OI",      "id": "avg_oi",             "type": "numeric"},
+                    ],
+                    hidden_columns=[
+                        "days_to_expiry", "pairedness", "score_for_rank",
+                        "displacement_score", "pct_diff", "avg_oi", "rank_numeric"
                     ],
                     data=[],
                     page_size=25,
                     sort_action="native",
-                    hidden_columns=["pct_diff", "avg_oi", "days_to_expiry", "final_score", "rank_numeric", "score_for_rank"],
-                    style_table={
-                        **TABLE_STYLE_TABLE,
-                        "fontSize": "11px"
-                    },
+                    style_table={**TABLE_STYLE_TABLE, "fontSize": "11px"},
                     style_cell={
                         **TABLE_STYLE_CELL,
-                        "fontSize": "11px",
-                        "padding": "4px 6px",
-                        "textAlign": "center",
-                        "height": "28px",
-                        "lineHeight": "1.2",
-                        "color": "#ffffff",
+                        "fontSize": "11px", "padding": "4px 6px",
+                        "textAlign": "center", "height": "28px",
+                        "lineHeight": "1.2", "color": "#ffffff",
                         "backgroundColor": "transparent"
                     },
                     style_cell_conditional=[
-                        {"if": {"column_id": "symbol"}, "width": "60px", "maxWidth": "60px"},
-                        {"if": {"column_id": "expiration_date"}, "width": "85px", "maxWidth": "85px", "fontSize": "10px"},
-                        {"if": {"column_id": "structure"}, "width": "65px", "maxWidth": "65px"},
-                        {"if": {"column_id": "pairedness"}, "width": "45px", "maxWidth": "45px"},
-                        {"if": {"column_id": "final_rank"}, "width": "50px", "maxWidth": "50px", "fontSize": "10px"},
+                        {"if": {"column_id": "symbol"},          "width": "60px",  "maxWidth": "60px"},
+                        {"if": {"column_id": "expiration_date"}, "width": "85px",  "maxWidth": "85px", "fontSize": "10px"},
+                        {"if": {"column_id": "structure"},       "width": "65px",  "maxWidth": "65px"},
+                        {"if": {"column_id": "total_call_prem"}, "width": "90px",  "maxWidth": "90px"},
+                        {"if": {"column_id": "total_put_prem"},  "width": "90px",  "maxWidth": "90px"},
+                        {"if": {"column_id": "imbalance_pct"},   "width": "60px",  "maxWidth": "60px"},
+                        {"if": {"column_id": "final_rank"},      "width": "50px",  "maxWidth": "50px", "fontSize": "10px"},
                     ],
                     style_header={
                         **TABLE_STYLE_HEADER,
-                        "fontSize": "10px",
-                        "padding": "4px 6px",
-                        "height": "25px",
-                        "fontWeight": "bold",
-                        "color": "#ffffff"
+                        "fontSize": "10px", "padding": "4px 6px",
+                        "height": "25px", "fontWeight": "bold", "color": "#ffffff"
                     },
                     style_data_conditional=[
                         {
                             "if": {"state": "active"},
-                            "border": "1px solid #8A2BE2",
-                            "outline": "none",
+                            "border": "1px solid #8A2BE2", "outline": "none",
                             "backgroundColor": "transparent",
                         },
                         {
                             "if": {"state": "selected"},
-                            "border": "1px solid #8A2BE2",
-                            "outline": "none",
+                            "border": "1px solid #8A2BE2", "outline": "none",
                             "backgroundColor": "transparent",
                         },
                         {
                             "if": {"column_id": "structure"},
-                            "backgroundColor": "transparent",
-                            "color": "#ffffff"
+                            "backgroundColor": "transparent", "color": "#ffffff"
                         },
                         {
-                            "if": {"filter_query": '{structure} = "BULLISH"', "column_id": "structure"},
-                            "backgroundColor": "#32a852",
-                            "color": "#ffffff",
-                            "fontWeight": "bold",
-                            "textAlign": "center",
+                            "if": {
+                                "filter_query": '{structure} = "BULLISH"',
+                                "column_id": "structure"
+                            },
+                            "backgroundColor": "#32a852", "color": "#ffffff",
+                            "fontWeight": "bold", "textAlign": "center",
                         },
                         {
-                            "if": {"filter_query": '{structure} = "BEARISH"', "column_id": "structure"},
-                            "backgroundColor": "#de3557",
-                            "color": "#ffffff",
-                            "fontWeight": "bold",
-                            "textAlign": "center",
+                            "if": {
+                                "filter_query": '{structure} = "BEARISH"',
+                                "column_id": "structure"
+                            },
+                            "backgroundColor": "#de3557", "color": "#ffffff",
+                            "fontWeight": "bold", "textAlign": "center",
+                        },
+                        # Highlight high imbalance rows (≥ 80%)
+                        {
+                            "if": {
+                                "filter_query": "{imbalance_pct} >= 80",
+                                "column_id": "imbalance_pct"
+                            },
+                            "color": "#FFD700", "fontWeight": "bold",
                         },
                     ]
                 )
-            ],
-                className="panel",
-                style={"flex": "1", "paddingRight": "15px"}),
+            ], className="panel", style={"flex": "1", "paddingRight": "15px"}),
 
-            # Right panel: preview
+            # ── Right panel: preview ──────────────────────────────────────
             html.Div([
                 html.H3("Preview", style={
-                    "textAlign": "center",
-                    "color": ThemeColors.TEXT_PRIMARY,
-                    "marginBottom": "10px",
-                    "fontSize": "16px"
+                    "textAlign": "center", "color": ThemeColors.TEXT_PRIMARY,
+                    "marginBottom": "10px", "fontSize": "16px"
                 }),
                 dcc.Graph(
                     id="ms-preview-graph",
                     figure=placeholder_fig("Select a ticker on the left"),
                     config={"displayModeBar": False}
                 )
-            ],
-                className="panel",
-                style={"flex": "1", "paddingLeft": "15px"})
-        ],
-            style={
-                "display": "flex",
-                "flexDirection": "row",
-                "alignItems": "flex-start",
-                "marginTop": "15px"
-            }),
+            ], className="panel", style={"flex": "1", "paddingLeft": "15px"})
+        ], style={
+            "display": "flex", "flexDirection": "row",
+            "alignItems": "flex-start", "marginTop": "15px"
+        }),
     ])
 ], style={"padding": "15px"})
 
@@ -519,15 +482,15 @@ def update_preview(active_cell: dict, rows: list, page_current: int, page_size: 
         return placeholder_fig("Select a ticker on the left")
 
     page_current = page_current or 0
-    page_size = page_size or 25
-    abs_idx = page_current * page_size + active_cell.get("row", 0)
+    page_size    = page_size    or 25
+    abs_idx      = page_current * page_size + active_cell.get("row", 0)
 
     if abs_idx < 0 or abs_idx >= len(rows):
         return placeholder_fig("Select a ticker on the left")
 
-    row_data = rows[abs_idx]
-    symbol = row_data.get("symbol")
-    expiration_date = row_data.get("expiration_date")
+    row_data            = rows[abs_idx]
+    symbol              = row_data.get("symbol")
+    expiration_date     = row_data.get("expiration_date")
     highlight_structure = (row_data.get("structure") or "").strip().upper()
 
     if not symbol:
@@ -539,14 +502,12 @@ def update_preview(active_cell: dict, rows: list, page_current: int, page_size: 
             show_unusual=True,
             highlight_expiry=expiration_date,
             highlight_structure=highlight_structure,
-            view_mode="premium",  # always premium now
+            view_mode="premium",
         )
-
         fig.update_layout(uirevision=None, autosize=True)
         fig.update_xaxes(autorange=True)
         fig.update_yaxes(autorange=True)
         fig.update_layout(yaxis2=dict(autorange=True))
-
         return fig
     except Exception as e:
         logger.error(f"Failed to generate preview for {symbol}: {e}")

@@ -21,23 +21,23 @@ option_chain = Table(
     Column("call_strike_OI", Float),
     Column("call_volume_OI", Integer),
     Column("call_OI_OI",     Integer),
-    Column("call_iv_OI",     Float),  # NEW: IV for largest OI call
+    Column("call_iv_OI",     Float),
     Column("call_strike_OI_2nd", Float),
     Column("call_volume_OI_2nd", Integer),
     Column("call_OI_OI_2nd", Integer),
-    Column("call_iv_OI_2nd", Float),  # NEW
+    Column("call_iv_OI_2nd", Float),
     Column("call_strike_OI_3rd", Float),
     Column("call_volume_OI_3rd", Integer),
     Column("call_OI_OI_3rd", Integer),
-    Column("call_iv_OI_3rd", Float),  # NEW
+    Column("call_iv_OI_3rd", Float),
     Column("put_strike_OI",  Float),
     Column("put_volume_OI",  Integer),
     Column("put_OI_OI",      Integer),
-    Column("put_iv_OI",      Float),  # NEW: IV for largest OI put
+    Column("put_iv_OI",      Float),
     Column("put_strike_OI_2nd", Float),
     Column("put_volume_OI_2nd", Integer),
     Column("put_OI_OI_2nd", Integer),
-    Column("put_iv_OI_2nd", Float),  # NEW
+    Column("put_iv_OI_2nd", Float),
     Column("put_strike_OI_3rd", Float),
     Column("put_volume_OI_3rd", Integer),
     Column("put_OI_OI_3rd", Integer),
@@ -56,11 +56,11 @@ option_chain = Table(
     Column("call_strike_vol",Float),
     Column("call_volume_vol",Integer),
     Column("call_OI_vol",    Integer),
-    Column("call_iv_vol",    Float),  # NEW: IV for largest volume call
+    Column("call_iv_vol",    Float),
     Column("put_strike_vol", Float),
     Column("put_volume_vol", Integer),
     Column("put_OI_vol",     Integer),
-    Column("put_iv_vol",     Float),  # NEW: IV for largest volume put
+    Column("put_iv_vol",     Float),
     # Volume sums
     Column("call_vol_sum",   Float),
     Column("put_vol_sum",    Float),
@@ -68,7 +68,7 @@ option_chain = Table(
     Column("otm_call_premium_total", Integer),
     Column("otm_put_premium_total",  Integer),
     # Unusual volume flags
-    Column("call_unusualness",String),
+    Column("call_unusualness", String),
     Column("put_unusualness", String),
 )
 
