@@ -1,6 +1,7 @@
 # File: app.py
 
 import dash
+import dash_bootstrap_components as dbc
 from dash import Dash, html, dcc, Input, Output
 
 from themes.app_theme import (
@@ -15,6 +16,7 @@ app = Dash(
     use_pages=True,
     pages_folder="pages",
     suppress_callback_exceptions=True,
+    external_stylesheets=[dbc.themes.BOOTSTRAP],
 )
 server = app.server
 

@@ -128,26 +128,37 @@ def get_option_data(symbol):
           call_volume_OI,
           call_OI_OI,
           call_premium_OI,
+          call_contractSymbol_OI,
+
           call_strike_OI_2nd,
           call_OI_OI_2nd,
           call_premium_OI_2nd,
+          call_contractSymbol_OI_2nd,
+
           put_strike_OI,
           put_volume_OI,
           put_OI_OI,
           put_premium_OI,
+          put_contractSymbol_OI,
+
           put_strike_OI_2nd,
           put_OI_OI_2nd,
           put_premium_OI_2nd,
+          put_contractSymbol_OI_2nd,
+
           call_OI_sum,
           put_OI_sum
         FROM option_chain
         WHERE ticker = ?
         ORDER BY expiration_date
-        '''
-    df = pd.read_sql_query(query, conn, params=[symbol])
+    '''
+    df = pd.read_sql_query(query, conn, params=[symbol.upper()])
     conn.close()
 
-    df['expiration_date'] = pd.to_datetime(df['expiration_date']).dt.normalize()
+    df['expiration_date'] = pd.to_datetime(df['expiration_date'], errors='coerce')
+    df = df.dropna(subset=['expiration_date'])
+    df['expiration_date'] = df['expiration_date'].dt.normalize()
+
     return df
 
 
@@ -411,7 +422,7 @@ def make_option_chain_figure(
                 color=ThemeColors.CALL_MARKER_TRANSPARENT,
                 line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
             ),
-            customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
+            customdata=df[['call_volume_OI', 'call_OI_OI', 'call_contractSymbol_OI']].to_numpy(),
             hovertemplate=(
                     'CALL $%{y:.2f}<br>'
                     'Vol: %{customdata[0]}<br>'
@@ -431,7 +442,7 @@ def make_option_chain_figure(
                 color=ThemeColors.PUT_MARKER_TRANSPARENT,
                 line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
             ),
-            customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),
+            customdata=df[['put_volume_OI', 'put_OI_OI', 'put_contractSymbol_OI']].to_numpy(),
             hovertemplate=(
                     'PUT $%{y:.2f}<br>'
                     'Vol: %{customdata[0]}<br>'
@@ -466,11 +477,13 @@ def make_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_CALL_COLOR)
             ),
             opacity=0.5,
+            customdata=df[['call_OI_OI_2nd', 'call_contractSymbol_OI_2nd']].to_numpy(),
             hovertemplate=(
                     '2nd CALL $%{y:.2f}<br>'
-                    'OI: ' + df['call_OI_OI_2nd'].astype(str) + '<br>'
-                                                                'Premium: ' + df['call_premium_OI_2nd'].apply(
-                lambda x: format_money_compact(x)) +
+                    'OI: %{customdata[0]}<br>'
+                    'Premium: ' + df['call_premium_OI_2nd'].apply(
+                lambda x: format_money_compact(x)
+            ) +
                     '<extra></extra>'
             ),
 
@@ -491,11 +504,13 @@ def make_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_PUT_COLOR)
             ),
             opacity=0.5,
+            customdata=df[['put_OI_OI_2nd', 'put_contractSymbol_OI_2nd']].to_numpy(),
             hovertemplate=(
                     '2nd PUT $%{y:.2f}<br>'
-                    'OI: ' + df['put_OI_OI_2nd'].astype(str) + '<br>'
-                                                               'Premium: ' + df['put_premium_OI_2nd'].apply(
-                lambda x: format_money_compact(x)) +
+                    'OI: %{customdata[0]}<br>'
+                    'Premium: ' + df['put_premium_OI_2nd'].apply(
+                lambda x: format_money_compact(x)
+            ) +
                     '<extra></extra>'
             ),
             connectgaps=True

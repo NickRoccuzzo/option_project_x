@@ -13,13 +13,14 @@ from pathlib import Path
 import dash
 import pandas as pd
 import sqlite3
-from dash import html, dcc, Input, Output, State
+from dash import html, dcc, Input, Output, State, no_update
 import dash_bootstrap_components as dbc  # <-- ADD THIS IMPORT
 
 from option_project_x.scripts.utils import make_option_chain_figure
 from option_project_x.scripts.live_query import make_live_option_chain_figure
 from option_project_x.scripts.db_utils import get_latest_db
 from option_project_x.themes.app_theme import placeholder_fig, ThemeColors
+from option_project_x.scripts.option_history_scraper import get_option_history_ytd_payload
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -128,6 +129,7 @@ def layout():
         ),
 
         # Chart container
+        # Chart container
         html.Div(
             dcc.Graph(
                 id='oi-graph',
@@ -137,6 +139,30 @@ def layout():
             ),
             className="panel",
             style={'width': '100%'}
+        ),
+
+        dbc.Modal(
+            [
+                dbc.ModalHeader(dbc.ModalTitle("Clicked Contract")),
+                dbc.ModalBody(
+                    id="contract-symbol-modal-body",
+                    children="Click a max OI marker to inspect its contract symbol."
+                ),
+                dbc.ModalFooter(
+                    dbc.Button(
+                        "Close",
+                        id="close-contract-symbol-modal",
+                        n_clicks=0,
+                        color="secondary"
+                    )
+                ),
+            ],
+            id="contract-symbol-modal",
+            is_open=False,
+            centered=True,
+            size="xl",
+            scrollable=True,
+            dialog_style={"maxWidth": "1200px", "width": "95%"},
         ),
 
     ], style={'padding': '20px'})
@@ -218,6 +244,95 @@ def update_graph(n_submit, oi_clicks, premium_clicks, symbol, live_list):
     fig, indicator = _handle_fallback_query(symbol, view_mode)
     return fig, indicator, oi_color, premium_color
 
+@dash.callback(
+    Output("contract-symbol-modal", "is_open"),
+    Output("contract-symbol-modal-body", "children"),
+    Input("oi-graph", "clickData"),
+    Input("close-contract-symbol-modal", "n_clicks"),
+    State("contract-symbol-modal", "is_open"),
+    prevent_initial_call=True,
+)
+def show_clicked_contract_symbol(clickData, close_clicks, is_open):
+    ctx = dash.callback_context
+    if not ctx.triggered:
+        return no_update, no_update
+
+    triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
+
+    if triggered_id == "close-contract-symbol-modal":
+        return False, no_update
+
+    if triggered_id == "oi-graph":
+        if not clickData or "points" not in clickData or not clickData["points"]:
+            return no_update, no_update
+
+        point = clickData["points"][0]
+        customdata = point.get("customdata")
+
+        if customdata is None:
+            return True, "No contract symbol found on this marker."
+
+        contract_symbol = None
+
+        # Primary traces: [volume, OI, contractSymbol]
+        if isinstance(customdata, (list, tuple)) and len(customdata) >= 3:
+            contract_symbol = customdata[2]
+
+        # 2nd traces: [OI, contractSymbol]
+        elif isinstance(customdata, (list, tuple)) and len(customdata) >= 2:
+            contract_symbol = customdata[1]
+
+        if not contract_symbol:
+            return True, "No contract symbol found on this marker."
+
+        result = get_option_history_ytd_payload(contract_symbol)
+
+        if result.get("error"):
+            return True, html.Div([
+                html.Div("Contract Symbol:", style={"fontWeight": "bold", "marginBottom": "8px"}),
+                html.Code(str(contract_symbol), style={"fontSize": "15px"}),
+                html.Hr(),
+                html.Div(f"Error: {result['error']}", style={"color": "red"})
+            ])
+
+        top_dates = result.get("top_volume_dates_ytd", [])
+        mini_fig = result.get("figure")
+
+        return True, html.Div([
+            html.Div("Contract Symbol:", style={"fontWeight": "bold", "marginBottom": "8px"}),
+            html.Code(str(result["contract_symbol"]), style={"fontSize": "15px"}),
+
+            html.Br(),
+            html.Br(),
+
+            html.Div("Yahoo History URL:", style={"fontWeight": "bold", "marginBottom": "8px"}),
+            html.A(
+                result["history_url"],
+                href=result["history_url"],
+                target="_blank",
+                style={"fontSize": "14px", "wordBreak": "break-all"}
+            ),
+
+            html.Br(),
+            html.Br(),
+
+            html.Div("Top 3 Highest-Volume Dates (YTD):", style={"fontWeight": "bold", "marginBottom": "8px"}),
+
+            html.Ul([
+                html.Li(f"{item['date']} — Volume: {item['volume']:,}")
+                for item in top_dates
+            ]) if top_dates else html.Div("No historical volume data found."),
+
+            html.Br(),
+
+            dcc.Graph(
+                figure=mini_fig,
+                config={"displayModeBar": False},
+                style={"height": "420px"}
+            ) if mini_fig is not None else html.Div("No chart available.")
+        ])
+
+    return no_update, no_update
 
 def _sanitize_symbol(symbol) -> str:
     """

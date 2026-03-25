@@ -30,11 +30,17 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
     Fetch live option chain data for a given ticker.
 
     Returns:
-        (DataFrame, error_message) where DataFrame has columns matching SQLite schema:
+        (DataFrame, error_message) where DataFrame has columns matching SQLite/live graph needs:
         - expiration_date
         - call_strike_OI, call_volume_OI, call_OI_OI
+        - call_strike_OI_2nd, call_OI_OI_2nd
         - put_strike_OI, put_volume_OI, put_OI_OI
+        - put_strike_OI_2nd, put_OI_OI_2nd
         - call_OI_sum, put_OI_sum
+        - call_premium_OI, call_premium_OI_2nd
+        - put_premium_OI, put_premium_OI_2nd
+        - call_contractSymbol_OI, call_contractSymbol_OI_2nd
+        - put_contractSymbol_OI, put_contractSymbol_OI_2nd
 
         If error occurs, returns (None, error_message)
     """
@@ -51,7 +57,6 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
         logger.error(f"Failed to fetch options for {symbol}: {e}")
         return None, f"Error fetching data: {str(e)}"
 
-    # Process each expiration
     rows = []
     for exp in expirations:
         try:
@@ -62,75 +67,112 @@ def get_live_option_data(symbol: str) -> Tuple[Optional[pd.DataFrame], Optional[
             calls = chain.calls.copy()
             puts = chain.puts.copy()
 
-            # Sanitize data (add lastPrice too)
-            calls[['volume', 'openInterest', 'lastPrice']] = calls[['volume', 'openInterest', 'lastPrice']].fillna(0)
-            puts[['volume', 'openInterest', 'lastPrice']] = puts[['volume', 'openInterest', 'lastPrice']].fillna(0)
+            # Sanitize data
+            calls[['volume', 'openInterest', 'lastPrice']] = (
+                calls[['volume', 'openInterest', 'lastPrice']].fillna(0)
+            )
+            puts[['volume', 'openInterest', 'lastPrice']] = (
+                puts[['volume', 'openInterest', 'lastPrice']].fillna(0)
+            )
 
-            # Get top 3 OI contracts
+            # Filter for positive OI
             call_OI = calls[calls.openInterest > 0]
             put_OI = puts[puts.openInterest > 0]
 
-            # Calls - top 3
+            # Safe defaults
+            call_strike_OI = 0.0
+            call_volume_OI = 0
+            call_OI_OI = 0
+            call_premium_OI = 0
+            call_contractSymbol_OI = None
+
+            call_strike_OI_2nd = 0.0
+            call_OI_OI_2nd = 0
+            call_premium_OI_2nd = 0
+            call_contractSymbol_OI_2nd = None
+
+            put_strike_OI = 0.0
+            put_volume_OI = 0
+            put_OI_OI = 0
+            put_premium_OI = 0
+            put_contractSymbol_OI = None
+
+            put_strike_OI_2nd = 0.0
+            put_OI_OI_2nd = 0
+            put_premium_OI_2nd = 0
+            put_contractSymbol_OI_2nd = None
+
+            # Calls - top OI / 2nd OI
             if not call_OI.empty:
                 calls_sorted = call_OI.sort_values('openInterest', ascending=False)
+
                 call_strike_OI = float(calls_sorted.iloc[0].strike)
                 call_volume_OI = int(calls_sorted.iloc[0].volume)
                 call_OI_OI = int(calls_sorted.iloc[0].openInterest)
-                # Premiums for top 3 calls by OI
                 call_premium_OI = int(
-                    calls_sorted.iloc[0].openInterest * float(calls_sorted.iloc[0].lastPrice) * 100) if len(
-                    calls_sorted) > 0 else 0
-                call_premium_OI_2nd = int(
-                    calls_sorted.iloc[1].openInterest * float(calls_sorted.iloc[1].lastPrice) * 100) if len(
-                    calls_sorted) > 1 else 0
+                    calls_sorted.iloc[0].openInterest * float(calls_sorted.iloc[0].lastPrice) * 100
+                )
+                call_contractSymbol_OI = str(calls_sorted.iloc[0].contractSymbol)
 
-                call_strike_OI_2nd = float(calls_sorted.iloc[1].strike) if len(calls_sorted) > 1 else 0.0
-                call_OI_OI_2nd = int(calls_sorted.iloc[1].openInterest) if len(calls_sorted) > 1 else 0
-            else:
-                call_strike_OI = call_strike_OI_2nd = 0.0
-                call_volume_OI = call_OI_OI = call_OI_OI_2nd = 0
+                if len(calls_sorted) > 1:
+                    call_strike_OI_2nd = float(calls_sorted.iloc[1].strike)
+                    call_OI_OI_2nd = int(calls_sorted.iloc[1].openInterest)
+                    call_premium_OI_2nd = int(
+                        calls_sorted.iloc[1].openInterest * float(calls_sorted.iloc[1].lastPrice) * 100
+                    )
+                    call_contractSymbol_OI_2nd = str(calls_sorted.iloc[1].contractSymbol)
 
-            # Puts - top 3
+            # Puts - top OI / 2nd OI
             if not put_OI.empty:
                 puts_sorted = put_OI.sort_values('openInterest', ascending=False)
+
                 put_strike_OI = float(puts_sorted.iloc[0].strike)
                 put_volume_OI = int(puts_sorted.iloc[0].volume)
                 put_OI_OI = int(puts_sorted.iloc[0].openInterest)
                 put_premium_OI = int(
-                    puts_sorted.iloc[0].openInterest * float(puts_sorted.iloc[0].lastPrice) * 100) if len(
-                    puts_sorted) > 0 else 0
-                put_premium_OI_2nd = int(
-                    puts_sorted.iloc[1].openInterest * float(puts_sorted.iloc[1].lastPrice) * 100) if len(
-                    puts_sorted) > 1 else 0
+                    puts_sorted.iloc[0].openInterest * float(puts_sorted.iloc[0].lastPrice) * 100
+                )
+                put_contractSymbol_OI = str(puts_sorted.iloc[0].contractSymbol)
 
-                put_strike_OI_2nd = float(puts_sorted.iloc[1].strike) if len(puts_sorted) > 1 else 0.0
-                put_OI_OI_2nd = int(puts_sorted.iloc[1].openInterest) if len(puts_sorted) > 1 else 0
-            else:
-                put_strike_OI = put_strike_OI_2nd = 0.0
-                put_volume_OI = put_OI_OI = put_OI_OI_2nd = 0
+                if len(puts_sorted) > 1:
+                    put_strike_OI_2nd = float(puts_sorted.iloc[1].strike)
+                    put_OI_OI_2nd = int(puts_sorted.iloc[1].openInterest)
+                    put_premium_OI_2nd = int(
+                        puts_sorted.iloc[1].openInterest * float(puts_sorted.iloc[1].lastPrice) * 100
+                    )
+                    put_contractSymbol_OI_2nd = str(puts_sorted.iloc[1].contractSymbol)
 
-            # Get OI sums
+            # OI sums
             call_OI_sum = int(calls.openInterest.sum())
             put_OI_sum = int(puts.openInterest.sum())
 
             rows.append({
                 'expiration_date': exp,
+
                 'call_strike_OI': call_strike_OI,
                 'call_volume_OI': call_volume_OI,
                 'call_OI_OI': call_OI_OI,
+                'call_premium_OI': call_premium_OI,
+                'call_contractSymbol_OI': call_contractSymbol_OI,
+
                 'call_strike_OI_2nd': call_strike_OI_2nd,
                 'call_OI_OI_2nd': call_OI_OI_2nd,
+                'call_premium_OI_2nd': call_premium_OI_2nd,
+                'call_contractSymbol_OI_2nd': call_contractSymbol_OI_2nd,
+
                 'put_strike_OI': put_strike_OI,
                 'put_volume_OI': put_volume_OI,
                 'put_OI_OI': put_OI_OI,
+                'put_premium_OI': put_premium_OI,
+                'put_contractSymbol_OI': put_contractSymbol_OI,
+
                 'put_strike_OI_2nd': put_strike_OI_2nd,
                 'put_OI_OI_2nd': put_OI_OI_2nd,
+                'put_premium_OI_2nd': put_premium_OI_2nd,
+                'put_contractSymbol_OI_2nd': put_contractSymbol_OI_2nd,
+
                 'call_OI_sum': call_OI_sum,
                 'put_OI_sum': put_OI_sum,
-                'call_premium_OI': call_premium_OI,
-                'call_premium_OI_2nd': call_premium_OI_2nd,
-                'put_premium_OI': put_premium_OI,
-                'put_premium_OI_2nd': put_premium_OI_2nd,
             })
 
         except Exception as e:
@@ -346,7 +388,7 @@ def make_live_option_chain_figure(
         show_unusual: bool = False,
         highlight_expiry: str | None = None,
         highlight_structure: str | None = None,
-        view_mode: str = "oi",   # <-- ADD THIS
+        view_mode: str = "oi",
 ):
     """
     Create an option chain figure using live data from yfinance.
@@ -405,7 +447,7 @@ def make_live_option_chain_figure(
     if view_mode not in ("oi", "premium"):
         view_mode = "oi"
 
-    # Choose the sizing series (match utils.make_option_chain_figure)
+    # Choose the sizing series
     if view_mode == "premium":
         call_data_1st = df["call_premium_OI"].fillna(0)
         call_data_2nd = df["call_premium_OI_2nd"].fillna(0)
@@ -459,9 +501,7 @@ def make_live_option_chain_figure(
         ThemeColors.SIZE_FLOOR_2ND, ThemeColors.SIZE_PEAK_2ND
     )
 
-
-
-    # Build traces with PRIMARY markers (connectgaps=True skips None values)
+    # Build traces with PRIMARY markers
     fig = go.Figure([
         go.Scatter(
             x=idx, y=df['call_strike_OI'], mode='markers+lines', name='Call Strike',
@@ -473,7 +513,7 @@ def make_live_option_chain_figure(
                 color=ThemeColors.CALL_MARKER_TRANSPARENT,
                 line=dict(width=2.2, color=ThemeColors.LINE_CALL_COLOR)
             ),
-            customdata=np.stack([df['call_volume_OI'], df['call_OI_OI']], axis=-1),
+            customdata=df[['call_volume_OI', 'call_OI_OI', 'call_contractSymbol_OI']].to_numpy(),
             hovertemplate=(
                     'CALL $%{y:.2f}<br>'
                     'Vol: %{customdata[0]}<br>'
@@ -493,7 +533,7 @@ def make_live_option_chain_figure(
                 color=ThemeColors.PUT_MARKER_TRANSPARENT,
                 line=dict(width=2.2, color=ThemeColors.LINE_PUT_COLOR)
             ),
-            customdata=np.stack([df['put_volume_OI'], df['put_OI_OI']], axis=-1),
+            customdata=df[['put_volume_OI', 'put_OI_OI', 'put_contractSymbol_OI']].to_numpy(),
             hovertemplate=(
                     'PUT $%{y:.2f}<br>'
                     'Vol: %{customdata[0]}<br>'
@@ -513,7 +553,7 @@ def make_live_option_chain_figure(
         )
     ])
 
-    # Add 2nd/3rd largest OI with smaller markers + lines
+    # Add 2nd largest OI with smaller markers + lines
     fig.add_trace(
         go.Scatter(
             x=idx, y=df['call_strike_OI_2nd'],
@@ -528,7 +568,15 @@ def make_live_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_CALL_COLOR)
             ),
             opacity=0.5,
-            hovertemplate='2nd CALL $%{y:.2f}<br>OI: ' + df['call_OI_OI_2nd'].astype(str) + '<extra></extra>',
+            customdata=df[['call_OI_OI_2nd', 'call_contractSymbol_OI_2nd']].to_numpy(),
+            hovertemplate=(
+                '2nd CALL $%{y:.2f}<br>'
+                'OI: %{customdata[0]}<br>'
+                'Premium: ' + df['call_premium_OI_2nd'].apply(
+                    lambda x: format_money_compact(float(x))
+                ) +
+                '<extra></extra>'
+            ),
             connectgaps=True
         )
     )
@@ -546,7 +594,15 @@ def make_live_option_chain_figure(
                 line=dict(width=1.5, color=ThemeColors.LINE_PUT_COLOR)
             ),
             opacity=0.5,
-            hovertemplate='2nd PUT $%{y:.2f}<br>OI: ' + df['put_OI_OI_2nd'].astype(str) + '<extra></extra>',
+            customdata=df[['put_OI_OI_2nd', 'put_contractSymbol_OI_2nd']].to_numpy(),
+            hovertemplate=(
+                '2nd PUT $%{y:.2f}<br>'
+                'OI: %{customdata[0]}<br>'
+                'Premium: ' + df['put_premium_OI_2nd'].apply(
+                    lambda x: format_money_compact(float(x))
+                ) +
+                '<extra></extra>'
+            ),
             connectgaps=True
         )
     )

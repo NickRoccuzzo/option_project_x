@@ -108,9 +108,13 @@ def pull_option_chain(ticker, expiration_date):
     puts[['volume', 'openInterest', 'impliedVolatility']] = puts[
         ['volume', 'openInterest', 'impliedVolatility']].fillna(0)
 
-    # // OI‑Based Logic -->
+    # // OI-Based Logic -->
     call_OI = calls[calls.openInterest > 0]
     put_OI = puts[puts.openInterest > 0]
+
+    # initialize so they always exist
+    calls_sorted_by_OI = pd.DataFrame()
+    put_options_sorted_by_OI = pd.DataFrame()
 
     # calls - get top 3 (NOW WITH IV)
     if not call_OI.empty:
@@ -124,8 +128,8 @@ def pull_option_chain(ticker, expiration_date):
             calls_sorted_by_OI.iloc[0].strike,
             calls_sorted_by_OI.iloc[0].volume,
             calls_sorted_by_OI.iloc[0].openInterest,
-            calls_sorted_by_OI.iloc[0].impliedVolatility,  # IV
-            call_1st_premium  # PREMIUM
+            calls_sorted_by_OI.iloc[0].impliedVolatility,
+            call_1st_premium
         )
 
         # Calculate premium for 2nd largest OI call
@@ -172,8 +176,8 @@ def pull_option_chain(ticker, expiration_date):
             put_options_sorted_by_OI.iloc[0].strike,
             put_options_sorted_by_OI.iloc[0].volume,
             put_options_sorted_by_OI.iloc[0].openInterest,
-            put_options_sorted_by_OI.iloc[0].impliedVolatility,  # IV
-            put_1st_premium  # PREMIUM
+            put_options_sorted_by_OI.iloc[0].impliedVolatility,
+            put_1st_premium
         )
 
         # Calculate premium for 2nd largest OI put
@@ -208,11 +212,11 @@ def pull_option_chain(ticker, expiration_date):
         put_contract_with_2nd_largest_OI = (None, 0.0, 0, 0.0, 0)
         put_contract_with_3rd_largest_OI = (None, 0.0, 0, 0.0, 0)
 
-        # SUM of option chains 'openInterest'
+    # SUM of option chains 'openInterest'
     call_options_OI_sum = calls.openInterest.sum()
     put_options_OI_sum = puts.openInterest.sum()
 
-    # // Volume‑based logic (NOW WITH IV)
+    # // Volume-based logic (NOW WITH IV)
     valid_call_vol = calls[calls.volume > 0]
     valid_put_vol = puts[puts.volume > 0]
 
@@ -227,14 +231,14 @@ def pull_option_chain(ticker, expiration_date):
             calls_sorted_by_volume.volume,
             calls_sorted_by_volume.openInterest,
             calls_sorted_by_volume.impliedVolatility,
-            call_total_spent,  # <-- 5th element
+            call_total_spent,
         )
     else:
         call_contract_with_largest_volume = (None, 0.0, 0, 0.0, 0)
         call_last_price = 0.0
         call_total_spent = 0
 
-        # puts
+    # puts
     if not valid_put_vol.empty:
         puts_sorted_by_volume = valid_put_vol.sort_values('volume', ascending=False).iloc[0]
         put_last_price = float(puts_sorted_by_volume.lastPrice)
@@ -245,14 +249,14 @@ def pull_option_chain(ticker, expiration_date):
             puts_sorted_by_volume.volume,
             puts_sorted_by_volume.openInterest,
             puts_sorted_by_volume.impliedVolatility,
-            put_total_spent,  # <-- 5th element
+            put_total_spent,
         )
     else:
         put_contract_with_largest_volume = (None, 0.0, 0, 0.0, 0)
         put_last_price = 0.0
         put_total_spent = 0
 
-        # SUM of option chains 'volume'
+    # SUM of option chains 'volume'
     call_options_volume_sum = int(calls["volume"].sum())
     put_options_volume_sum = int(puts["volume"].sum())
 
@@ -266,7 +270,6 @@ def pull_option_chain(ticker, expiration_date):
     unusual_call = (top_call_volume_to_oi * 0.75) + (top_call_volume_to_chainOI * 0.25)
     unusual_put = (top_put_volume_to_oi * 0.75) + (top_put_volume_to_chainOI * 0.25)
 
-    # Small helper for converting data types (NOW HANDLES 4-TUPLES)
     def to_py_tuple(tup):
         """
         Convert into native Python types.
@@ -296,10 +299,17 @@ def pull_option_chain(ticker, expiration_date):
             int(premium or 0),
         )
 
+    def get_contract_symbol(df, idx):
+        if df is None or df.empty or len(df) <= idx:
+            return None
+        val = df.iloc[idx].get("contractSymbol")
+        return str(val) if pd.notna(val) else None
+
     # // FINAL DICTIONARY (NOW WITH IV):
     result = {
         "ticker": ticker.ticker,
         "expiration_date": expiration_date,
+
         # Open Interest
         "call_contract_with_largest_OI": to_py_tuple(call_contract_with_largest_OI),
         "call_contract_with_2nd_largest_OI": to_py_tuple(call_contract_with_2nd_largest_OI),
@@ -309,11 +319,13 @@ def pull_option_chain(ticker, expiration_date):
         "put_contract_with_3rd_largest_OI": to_py_tuple(put_contract_with_3rd_largest_OI),
         "call_options_OI_sum": int(call_options_OI_sum),
         "put_options_OI_sum": int(put_options_OI_sum),
+
         # Volume
         "call_with_the_largest_volume": to_py_tuple(call_contract_with_largest_volume),
         "put_with_the_largest_volume": to_py_tuple(put_contract_with_largest_volume),
         "call_options_volume_sum": call_options_volume_sum,
         "put_options_volume_sum": put_options_volume_sum,
+
         # Unusual Report
         "call_unusualness": interpret_unusualness(unusual_call),
         "put_unusualness": interpret_unusualness(unusual_put),
@@ -321,11 +333,21 @@ def pull_option_chain(ticker, expiration_date):
         "call_total_spent": call_total_spent,
         "put_last_price": put_last_price,
         "put_total_spent": put_total_spent,
+
         # Store raw dataframes for GEX processing
         "_calls_df": calls,
         "_puts_df": puts,
+
+        # Contract Symbols
+        "call_contractSymbol_OI": get_contract_symbol(calls_sorted_by_OI, 0),
+        "call_contractSymbol_OI_2nd": get_contract_symbol(calls_sorted_by_OI, 1),
+        "call_contractSymbol_OI_3rd": get_contract_symbol(calls_sorted_by_OI, 2),
+
+        "put_contractSymbol_OI": get_contract_symbol(put_options_sorted_by_OI, 0),
+        "put_contractSymbol_OI_2nd": get_contract_symbol(put_options_sorted_by_OI, 1),
+        "put_contractSymbol_OI_3rd": get_contract_symbol(put_options_sorted_by_OI, 2),
     }
-            ##########################################################
+
     return result
 
 
