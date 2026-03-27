@@ -251,7 +251,7 @@ def build_option_volume_1y_figure(
             d = pd.Timestamp(row["date"]).normalize()
             y = top_stock_close.get(d)
             marker_y.append(y if pd.notna(y) else None)
-            marker_text.append(f"Top Vol<br>{int(row['volume']):,}")
+            marker_text.append(f"<br>{int(row['volume']):,}")
 
         if stock_1y_df is not None and not stock_1y_df.empty:
             fig.add_trace(
