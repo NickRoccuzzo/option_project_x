@@ -248,9 +248,9 @@ def filter_data(df: pd.DataFrame, search_str: str, month_str: str) -> pd.DataFra
     return df
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# LAYOUT - NOW WITH TOGGLE BUTTONS
-# ══════════════════════════════════════════════════════════════════════════════
+# ══════
+# LAYOUT
+# ══════
 
 layout = html.Div([
     html.Div([
