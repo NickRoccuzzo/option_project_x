@@ -10,12 +10,12 @@
     outline-color 2.0s ease;
 }
 
-/* Soft shadow at rest (10% lighter/more subtle) */
+/* Soft shadow at rest */
 .panel {
   box-shadow: 0 10.8px 5.4px rgba(0,0,0,0.27);
 }
 
-/* Hover: lift + deeper shadow + colored outline (all 10% milder) */
+/* Hover: lift + deeper shadow + colored outline */
 .panel:hover {
   transform: translateY(-1.0px);                        /* lift */
   box-shadow: 0 9.2px 14.4px rgba(0,0,0,0.45);           /* deeper shadow */
@@ -23,7 +23,7 @@
   outline-offset: 1.8px;                                /* slightly less offset */
 }
 
-/* When focused (for keyboard/tab), show a more accessible outline (10% subtler) */
+/* When focused (for keyboard/tab), show a more accessible outline */
 .panel:focus-within {
   outline: 2px dashed rgba(18,89,243,0.72);
   outline-offset: 1.5px;
