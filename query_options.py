@@ -7,7 +7,7 @@ import sqlite3
 import time
 import numpy as np
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, date as _date
 from pathlib import Path
 
 ########################################################################################################################
@@ -87,83 +87,50 @@ OTM_THRESHOLD = 0.30  # -- ±30% OTM
 
 ########################################################################################################################
 
-# ── DIFF PATCH: load previous snapshot into in-memory dicts ────────────────
+# ── DIFF PATCH: load previous snapshot OI into memory ──────────────────────
 #
-# We need three lookups keyed on the data we have at diff-write time:
-#
-#   _prev_option_chain[(ticker, expiration_date)]  → row dict
-#   _prev_market_structure[ticker]                 → row dict (top expiry only)
-#   _prev_unusual[(ticker, expiration_date, side)] → total_spent int
-#
-# Loading happens once at startup from the previous DB file (if any),
-# so the cost is a few hundred milliseconds total — not per-ticker.
+# Loads call_OI_sum and put_OI_sum for every (ticker, expiration_date) from
+# the previous DB file. Cost: one read at startup (~200ms). Zero I/O per ticker.
 
 import re as _re
 
 _DIFF_TS_RE   = _re.compile(r"options_(\d{8}_\d{6})\.db")
-_prev_db_path = None            # Path object or None
-_prev_option_chain     = {}
-_prev_market_structure = {}
-_prev_unusual          = {}
+_prev_db_path = None
+_prev_oi       = {}   # (ticker, expiration_date) → {"call_oi": int, "put_oi": int, "spot": float}
 
 _prev_candidates = sorted(
     [
         p for p in Path(".").glob("options_*.db")
         if _DIFF_TS_RE.match(p.name)
-        and str(p.resolve()) != SQLITE_DB_FILE          # exclude the current (empty) DB
+        and str(p.resolve()) != SQLITE_DB_FILE
     ],
-    key=lambda p: _DIFF_TS_RE.match(p.name).group(1),  # sort by timestamp string
+    key=lambda p: _DIFF_TS_RE.match(p.name).group(1),
 )
 
 if _prev_candidates:
-    _prev_db_path = _prev_candidates[-1]                # most recent prior snapshot
+    _prev_db_path = _prev_candidates[-1]
     logger.info(f"[DIFF] Previous snapshot: {_prev_db_path.name}")
     try:
         with sqlite3.connect(str(_prev_db_path)) as _pc:
-            # option_chain — only the columns we need for deltas
             _oc_df = pd.read_sql_query(
-                """
-                SELECT ticker, expiration_date, spot_price,
-                       call_OI_sum, put_OI_sum,
-                       call_vol_sum, put_vol_sum,
-                       call_premium_OI + call_premium_OI_2nd + call_premium_OI_3rd AS call_prem,
-                       put_premium_OI  + put_premium_OI_2nd  + put_premium_OI_3rd  AS put_prem,
-                       otm_call_premium_total, otm_put_premium_total
-                FROM option_chain
-                """,
+                "SELECT ticker, expiration_date, spot_price, call_OI_sum, put_OI_sum FROM option_chain",
                 _pc,
             )
             for _, _r in _oc_df.iterrows():
-                _prev_option_chain[(_r["ticker"], _r["expiration_date"])] = _r.to_dict()
-
-            # market_structure — only score + structure direction
-            _ms_df = pd.read_sql_query(
-                "SELECT ticker, expiration_date, final_score, structure FROM market_structure_report",
-                _pc,
-            )
-            for _, _r in _ms_df.iterrows():
-                _prev_market_structure[_r["ticker"]] = _r.to_dict()
-
-            # unusual_volume_report — total_spent per (ticker, expiry, side)
-            _uv_df = pd.read_sql_query(
-                "SELECT ticker, expiration_date, side, total_spent FROM unusual_volume_report",
-                _pc,
-            )
-            for _, _r in _uv_df.iterrows():
-                _prev_unusual[(_r["ticker"], _r["expiration_date"], _r["side"])] = int(
-                    _r["total_spent"] or 0
-                )
-
-        logger.info(
-            f"[DIFF] Loaded {len(_prev_option_chain)} OC rows, "
-            f"{len(_prev_market_structure)} MS rows, "
-            f"{len(_prev_unusual)} UV rows from prev snapshot"
-        )
+                _prev_oi[(_r["ticker"], _r["expiration_date"])] = {
+                    "call_oi": int(_r["call_OI_sum"] or 0),
+                    "put_oi":  int(_r["put_OI_sum"]  or 0),
+                    "spot":    float(_r["spot_price"] or 0),
+                }
+        logger.info(f"[DIFF] Loaded {len(_prev_oi)} OI rows from prev snapshot")
     except Exception as _load_err:
-        logger.warning(f"[DIFF] Could not load prev snapshot data: {_load_err}")
-        _prev_db_path = None   # disable diff for this run
+        logger.warning(f"[DIFF] Could not load prev snapshot: {_load_err}")
+        _prev_db_path = None
 else:
     logger.info("[DIFF] No previous snapshot found — diff will be skipped this run")
+
+# Today's date used for DTE calculation — computed once, not per-expiry
+_TODAY = _date.today()
 # ── END DIFF PATCH ──────────────────────────────────────────────────────────
 
 
@@ -602,18 +569,6 @@ for info in all_tickers:
             # couldn't get price → nothing to process for this ticker
             df_ms = df_ms.iloc[0:0]
 
-    # ── DIFF PATCH: build dte_lookup before ms_row is extracted ────────────
-    # Maps expiration_date string → days_to_expiry for use in diff rows.
-    _dte_lookup = {}
-    if not df_ms.empty:
-        for _, _dr in df_ms.iterrows():
-            _dte_lookup[_dr["expiration_date"].strftime("%Y-%m-%d")] = int(
-                _dr["days_to_expiry"]
-            )
-    # ── END DIFF PATCH ──────────────────────────────────────────────────────
-
-    ms_row = {}    # ensure ms_row is always defined for the diff block below
-
     if not df_ms.empty:
         # bullish/bearish
         df_ms["structure"] = df_ms["pct_diff"].apply(
@@ -656,161 +611,68 @@ for info in all_tickers:
         upsert_market_structure([ms_row])
 
 
-    # ── DIFF PATCH: compute and write per-expiry diff rows ─────────────────
+    # ── DIFF PATCH: write per-expiry OI diff rows ───────────────────────────
+    # Runs after the market structure upsert. One row per expiry that also
+    # existed in the previous snapshot (new expiries are skipped — no delta yet).
     #
-    # Runs immediately after upsert_market_structure so both tables are
-    # fully written before we move to the next ticker.
-    #
-    # Logic:
-    #   • Iterate every option-chain row for this ticker.
-    #   • Look up the matching row from the previous snapshot.
-    #   • Skip expiries that didn't exist in the previous snapshot
-    #     (no meaningful delta to report).
-    #   • Populate market-structure diff fields only for the top expiry
-    #     (ms_row["expiration_date"]); leave them NULL for all others.
-    #   • Batch-upsert all diff rows in one call.
+    # DTE is computed directly from the expiration date string so it is always
+    # populated, regardless of whether the expiry passed the OTM_THRESHOLD
+    # filter used by market structure.
 
     if _prev_db_path is not None and rows_this_ticker:
         from upsert_options import upsert_snapshot_diff
 
-        # Index current unusual flow for this ticker by (expiry, side)
-        _curr_uv_idx = {
-            (r["expiration_date"], r["side"]): int(r["total_spent"] or 0)
-            for r in unusual_this_ticker
-        }
-
-        _top_expiry    = ms_row.get("expiration_date")       # may be "" if df_ms was empty
-        _prev_ms_row   = _prev_market_structure.get(sym, {})
-        _now_iso       = datetime.now().isoformat(timespec="seconds")
-        _prev_db_name  = _prev_db_path.name
-        _curr_db_name  = os.path.basename(SQLITE_DB_FILE)
+        _now_iso      = datetime.now().isoformat(timespec="seconds")
+        _prev_db_name = _prev_db_path.name
+        _curr_db_name = os.path.basename(SQLITE_DB_FILE)
 
         _diff_rows = []
         for _oc_row in rows_this_ticker:
-            _exp = _oc_row["expiration_date"]
-            _prev_oc = _prev_option_chain.get((sym, _exp))
-            if _prev_oc is None:
-                continue   # new expiry — no meaningful delta yet
+            _exp      = _oc_row["expiration_date"]
+            _prev_rec = _prev_oi.get((sym, _exp))
+            if _prev_rec is None:
+                continue  # expiry not in prev snapshot — no meaningful delta
 
-            # ── spot ──────────────────────────────────────────────────────
-            _sp_prev    = float(_prev_oc.get("spot_price") or 0)
-            _sp_curr    = float(_oc_row.get("spot_price") or 0)
-            _spot_chg   = round(((_sp_curr / _sp_prev) - 1.0) * 100, 4) if _sp_prev else 0.0
+            # DTE: always derived directly from the expiration string,
+            # independent of any OTM filter — this fixes the missing-DTE bug.
+            try:
+                _dte = (pd.Timestamp(_exp).date() - _TODAY).days
+                _dte = int(_dte) if _dte >= 0 else None
+            except Exception:
+                _dte = None
 
-            # ── OI totals ──────────────────────────────────────────────────
-            _coi_p = int(_prev_oc.get("call_OI_sum") or 0)
+            _sp_prev   = _prev_rec["spot"]
+            _sp_curr   = float(_oc_row.get("spot_price") or 0)
+            _spot_chg  = round(((_sp_curr / _sp_prev) - 1.0) * 100, 4) if _sp_prev else 0.0
+
+            _coi_p = _prev_rec["call_oi"]
             _coi_c = int(_oc_row["call_options_OI_sum"])
-            _poi_p = int(_prev_oc.get("put_OI_sum") or 0)
+            _poi_p = _prev_rec["put_oi"]
             _poi_c = int(_oc_row["put_options_OI_sum"])
 
-            # ── volume totals (intraday flow) ──────────────────────────────
-            _cvol_p = int(_prev_oc.get("call_vol_sum") or 0)
-            _cvol_c = int(_oc_row["call_options_volume_sum"])
-            _pvol_p = int(_prev_oc.get("put_vol_sum") or 0)
-            _pvol_c = int(_oc_row["put_options_volume_sum"])
-
-            # ── top-3 OI premium totals ────────────────────────────────────
-            _cprem_p = int(_prev_oc.get("call_prem") or 0)
-            _cprem_c = sum(
-                _oc_row[k][4]
-                for k in (
-                    "call_contract_with_largest_OI",
-                    "call_contract_with_2nd_largest_OI",
-                    "call_contract_with_3rd_largest_OI",
-                )
-            )
-            _pprem_p = int(_prev_oc.get("put_prem") or 0)
-            _pprem_c = sum(
-                _oc_row[k][4]
-                for k in (
-                    "put_contract_with_largest_OI",
-                    "put_contract_with_2nd_largest_OI",
-                    "put_contract_with_3rd_largest_OI",
-                )
-            )
-
-            # ── OTM premium totals ─────────────────────────────────────────
-            _otm_cp = int(_prev_oc.get("otm_call_premium_total") or 0)
-            _otm_cc = int(_oc_row.get("otm_call_premium_total") or 0)
-            _otm_pp = int(_prev_oc.get("otm_put_premium_total") or 0)
-            _otm_pc = int(_oc_row.get("otm_put_premium_total") or 0)
-
-            # ── unusual flow for this specific expiry ─────────────────────
-            _uv_call_p = _prev_unusual.get((sym, _exp, "call"), 0)
-            _uv_call_c = _curr_uv_idx.get((_exp, "call"), 0)
-            _uv_put_p  = _prev_unusual.get((sym, _exp, "put"), 0)
-            _uv_put_c  = _curr_uv_idx.get((_exp, "put"), 0)
-
-            # ── market structure (top expiry only) ────────────────────────
-            _is_top = (_exp == _top_expiry)
-            if _is_top and ms_row:
-                _sc_prev    = float(_prev_ms_row.get("final_score") or 0)
-                _sc_curr    = float(ms_row.get("final_score") or 0)
-                _sc_delta   = round(_sc_curr - _sc_prev, 2)
-                _str_prev   = _prev_ms_row.get("structure")
-                _str_curr   = ms_row.get("structure")
-                _flipped    = 1 if (_str_prev and _str_curr and _str_prev != _str_curr) else 0
-                # conviction: score improved despite spot moving against structure
-                _conviction = round(_sc_delta / (abs(_spot_chg) + 0.001), 3)
-            else:
-                _sc_prev = _sc_curr = _sc_delta = None
-                _str_prev = _str_curr = None
-                _flipped = None
-                _conviction = None
-
             _diff_rows.append({
-                "ticker":           sym,
-                "expiration_date":  _exp,
-                "sector":           _oc_row["sector"],
-                "industry":         _oc_row["industry"],
-                "days_to_expiry":   _dte_lookup.get(_exp),
-                "snapshot_prev":    _prev_db_name,
-                "snapshot_curr":    _curr_db_name,
-                "computed_at":      _now_iso,
-
-                "spot_prev":        _sp_prev,
-                "spot_curr":        _sp_curr,
-                "spot_chg_pct":     _spot_chg,
-
-                "call_oi_prev":     _coi_p,
-                "call_oi_curr":     _coi_c,
-                "call_oi_delta":    _coi_c - _coi_p,
-                "put_oi_prev":      _poi_p,
-                "put_oi_curr":      _poi_c,
-                "put_oi_delta":     _poi_c - _poi_p,
-
-                "call_vol_delta":   _cvol_c - _cvol_p,
-                "put_vol_delta":    _pvol_c - _pvol_p,
-
-                "call_prem_prev":   _cprem_p,
-                "call_prem_curr":   _cprem_c,
-                "call_prem_delta":  _cprem_c - _cprem_p,
-                "put_prem_prev":    _pprem_p,
-                "put_prem_curr":    _pprem_c,
-                "put_prem_delta":   _pprem_c - _pprem_p,
-
-                "otm_call_delta":   _otm_cc - _otm_cp,
-                "otm_put_delta":    _otm_pc - _otm_pp,
-
-                "unusual_call_prev":  _uv_call_p,
-                "unusual_call_curr":  _uv_call_c,
-                "unusual_call_delta": _uv_call_c - _uv_call_p,
-                "unusual_put_prev":   _uv_put_p,
-                "unusual_put_curr":   _uv_put_c,
-                "unusual_put_delta":  _uv_put_c - _uv_put_p,
-
-                "score_prev":        _sc_prev,
-                "score_curr":        _sc_curr,
-                "score_delta":       _sc_delta,
-                "structure_prev":    _str_prev,
-                "structure_curr":    _str_curr,
-                "structure_flipped": _flipped,
-                "conviction_score":  _conviction,
+                "ticker":          sym,
+                "expiration_date": _exp,
+                "sector":          _oc_row["sector"],
+                "industry":        _oc_row["industry"],
+                "days_to_expiry":  _dte,
+                "snapshot_prev":   _prev_db_name,
+                "snapshot_curr":   _curr_db_name,
+                "computed_at":     _now_iso,
+                "spot_prev":       _sp_prev,
+                "spot_curr":       _sp_curr,
+                "spot_chg_pct":    _spot_chg,
+                "call_oi_prev":    _coi_p,
+                "call_oi_curr":    _coi_c,
+                "call_oi_delta":   _coi_c - _coi_p,
+                "put_oi_prev":     _poi_p,
+                "put_oi_curr":     _poi_c,
+                "put_oi_delta":    _poi_c - _poi_p,
             })
 
         if _diff_rows:
             upsert_snapshot_diff(_diff_rows)
-            logger.debug(f"[DIFF] Wrote {len(_diff_rows)} diff rows for {sym}")
+            logger.debug(f"[DIFF] Wrote {len(_diff_rows)} OI diff rows for {sym}")
     # ── END DIFF PATCH ──────────────────────────────────────────────────────
 
 

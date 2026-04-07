@@ -118,11 +118,9 @@ market_structure = Table(
     Column("final_score",      Float),
 )
 
-# ── DIFF PATCH: snapshot_diff table ────────────────────────────────────────
-# Pre-computed per-run deltas written during ingest — zero cost at page load.
-# Primary key: (ticker, expiration_date) — one row per expiry per run.
-# Market-structure fields (score_*, structure_*, conviction_score) are only
-# populated for a ticker's "top" expiry; NULL for all other expiries.
+# ─── snapshot_diff (OI change tracking) ────────────────────────────────────
+# One row per (ticker, expiration_date) per ingest run.
+# Written during ingest — zero computation at page load.
 snapshot_diff = Table(
     "snapshot_diff", metadata,
     Column("ticker",           String,  primary_key=True, nullable=False),
@@ -134,58 +132,19 @@ snapshot_diff = Table(
     Column("snapshot_curr",    String),   # e.g. "options_20260330_170512.db"
     Column("computed_at",      String),   # ISO timestamp
 
-    # ── Spot ──────────────────────────────────────────────────────────────
+    # Spot price
     Column("spot_prev",        Float),
     Column("spot_curr",        Float),
     Column("spot_chg_pct",     Float),    # (curr/prev - 1) * 100
 
-    # ── Open interest (chain totals) ───────────────────────────────────────
+    # Chain-wide open interest totals
     Column("call_oi_prev",     Integer),
     Column("call_oi_curr",     Integer),
     Column("call_oi_delta",    Integer),  # positive = OI built up
     Column("put_oi_prev",      Integer),
     Column("put_oi_curr",      Integer),
     Column("put_oi_delta",     Integer),
-
-    # ── Volume sums (intraday flow) ────────────────────────────────────────
-    Column("call_vol_delta",   Integer),  # abs delta; prev not stored (less useful)
-    Column("put_vol_delta",    Integer),
-
-    # ── Top-3 OI premium totals ────────────────────────────────────────────
-    Column("call_prem_prev",   Integer),
-    Column("call_prem_curr",   Integer),
-    Column("call_prem_delta",  Integer),
-    Column("put_prem_prev",    Integer),
-    Column("put_prem_curr",    Integer),
-    Column("put_prem_delta",   Integer),
-
-    # ── OTM premium (full chain skew) ─────────────────────────────────────
-    Column("otm_call_delta",   Integer),
-    Column("otm_put_delta",    Integer),
-
-    # ── Unusual flow for this expiry ───────────────────────────────────────
-    Column("unusual_call_prev",  Integer),
-    Column("unusual_call_curr",  Integer),
-    Column("unusual_call_delta", Integer),
-    Column("unusual_put_prev",   Integer),
-    Column("unusual_put_curr",   Integer),
-    Column("unusual_put_delta",  Integer),
-
-    # ── Market structure (top expiry only; NULL for others) ────────────────
-    Column("score_prev",         Float),
-    Column("score_curr",         Float),
-    Column("score_delta",        Float),
-    Column("structure_prev",     String),
-    Column("structure_curr",     String),
-    Column("structure_flipped",  Integer),  # 1 if direction changed, else 0
-
-    # ── Conviction signal ──────────────────────────────────────────────────
-    # score_delta / (|spot_chg_pct| + 0.001)
-    # High positive: score improved even as price moved against the structure.
-    # High negative: score collapsed on a small price move.
-    Column("conviction_score",   Float),
 )
-# ── END DIFF PATCH ──────────────────────────────────────────────────────────
 
 # Create any missing tables
 metadata.create_all(engine)
@@ -337,16 +296,8 @@ def upsert_market_structure(rows):
             conn.execute(stmt)
 
 
-# ── DIFF PATCH: upsert_snapshot_diff ───────────────────────────────────────
 def upsert_snapshot_diff(rows):
-    """
-    Upsert pre-computed snapshot diff rows into snapshot_diff.
-
-    Called once per ticker during ingest — immediately after
-    upsert_market_structure — so the table is fully populated by the
-    time the run finishes, and the Dash page can read it with a plain
-    SELECT (no heavy computation at page-load time).
-    """
+    """Upsert snapshot_diff rows (OI change tracking only)."""
     with engine.begin() as conn:
         for r in rows:
             data = {k: r.get(k) for k in (
@@ -355,15 +306,6 @@ def upsert_snapshot_diff(rows):
                 "spot_prev", "spot_curr", "spot_chg_pct",
                 "call_oi_prev", "call_oi_curr", "call_oi_delta",
                 "put_oi_prev",  "put_oi_curr",  "put_oi_delta",
-                "call_vol_delta", "put_vol_delta",
-                "call_prem_prev", "call_prem_curr", "call_prem_delta",
-                "put_prem_prev",  "put_prem_curr",  "put_prem_delta",
-                "otm_call_delta", "otm_put_delta",
-                "unusual_call_prev", "unusual_call_curr", "unusual_call_delta",
-                "unusual_put_prev",  "unusual_put_curr",  "unusual_put_delta",
-                "score_prev", "score_curr", "score_delta",
-                "structure_prev", "structure_curr", "structure_flipped",
-                "conviction_score",
             )}
             if DB_URL.startswith("sqlite"):
                 stmt = snapshot_diff.insert().prefix_with("OR REPLACE").values(**data)
@@ -375,4 +317,3 @@ def upsert_snapshot_diff(rows):
                           for c in data if c not in ("ticker", "expiration_date")}
                 )
             conn.execute(stmt)
-# ── END DIFF PATCH ──────────────────────────────────────────────────────────
