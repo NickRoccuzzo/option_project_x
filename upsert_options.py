@@ -301,7 +301,8 @@ def upsert_snapshot_diff(rows):
     with engine.begin() as conn:
         for r in rows:
             data = {k: r.get(k) for k in (
-                "ticker", "expiration_date", "sector", "industry",
+                "ticker"
+                "", "expiration_date", "sector", "industry",
                 "days_to_expiry", "snapshot_prev", "snapshot_curr", "computed_at",
                 "spot_prev", "spot_curr", "spot_chg_pct",
                 "call_oi_prev", "call_oi_curr", "call_oi_delta",

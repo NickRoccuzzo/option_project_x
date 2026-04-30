@@ -30,6 +30,10 @@
         "full_name": "Bioceres Crop Solutions Corp"
       },
       {
+        "symbol": "IPI",
+        "full_name": "Intrepid Potash"
+      },
+      {
         "symbol": "ICL",
         "full_name": "ICL Group Ltd"
       }
@@ -70,6 +74,10 @@
         "full_name": "Titan America SA"
       },
       {
+        "symbol": "MLM",
+        "full_name": "Martin Marietta Materials Inc"
+      },
+      {
         "symbol": "CAPT",
         "full_name": "Captivision Inc"
       },
@@ -106,6 +114,14 @@
       {
         "symbol": "OLN",
         "full_name": "Olin Corporation"
+      },
+      {
+        "symbol": "MEOH",
+        "full_name": "Methanex Corp"
+      },
+      {
+        "symbol": "LXU",
+        "full_name": "LSB Industries Inc"
       },
       {
         "symbol": "ORGN",

@@ -678,7 +678,7 @@ for info in all_tickers:
 
     logger.info(
         f"Finished {sym}: {len(rows_this_ticker)} rows / {len(unusual_this_ticker)} unusual")
-    time.sleep(0.72)
+    time.sleep(0.60)
 
 # only after the full run completes successfully
 cleanup_old_db_archives(SQLITE_DB_FILE)

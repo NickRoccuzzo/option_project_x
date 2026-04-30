@@ -257,10 +257,9 @@ layout = html.Div([
         html.H2("Top Plays - Premium Ranking", style={
             "textAlign": "center",
             "color": ThemeColors.TEXT_PRIMARY,
-            "marginBottom": "15px"
+            "marginBottom": "15px",
+            "display": "none"
         }),
-
-        dcc.Store(id="ms-sort-mode", data="rank"),
 
         html.Div([
             # LEFT SIDEBAR
@@ -337,36 +336,6 @@ layout = html.Div([
                     ),
                 ], size="sm", style={"width": "100%", "marginBottom": "14px"}),
 
-                html.Label("Sort", style={
-                    "fontSize": "12px",
-                    "color": ThemeColors.TEXT_PRIMARY,
-                    "marginBottom": "4px",
-                    "display": "block"
-                }),
-                dbc.ButtonGroup([
-                    dbc.Button(
-                        "Call $",
-                        id="ms-btn-sort-call-imb",
-                        color="secondary",
-                        size="sm",
-                        style={"width": "50%"}
-                    ),
-                    dbc.Button(
-                        "Put $",
-                        id="ms-btn-sort-put-imb",
-                        color="secondary",
-                        size="sm",
-                        style={"width": "50%"}
-                    ),
-                ], size="sm", style={"width": "100%", "marginBottom": "8px"}),
-
-                dbc.Button(
-                    "Reset Ranks",
-                    id="ms-btn-sort-rank",
-                    color="primary",
-                    size="sm",
-                    style={"width": "100%"}
-                ),
             ], className="panel", style={
                 "width": "220px",
                 "minWidth": "220px",
@@ -412,27 +381,6 @@ layout = html.Div([
                                 },
                                 {"name": "Side", "id": "imbalance_side"},
                                 {"name": "Rank", "id": "final_rank"},
-
-                                # Hidden debug / helper columns
-                                {"name": "DTE", "id": "days_to_expiry", "type": "numeric"},
-                                {"name": "C:P", "id": "pairedness", "type": "numeric"},
-                                {"name": "Score", "id": "score_for_rank", "type": "numeric"},
-                                {"name": "Displace $", "id": "displacement_score", "type": "numeric"},
-                                {"name": "% Diff", "id": "pct_diff", "type": "numeric"},
-                                {"name": "Avg OI", "id": "avg_oi", "type": "numeric"},
-                                {"name": "Call Imbal %", "id": "call_imbalance_pct", "type": "numeric"},
-                                {"name": "Put Imbal %", "id": "put_imbalance_pct", "type": "numeric"},
-                            ],
-                            hidden_columns=[
-                                "days_to_expiry",
-                                "pairedness",
-                                "score_for_rank",
-                                "displacement_score",
-                                "pct_diff",
-                                "avg_oi",
-                                "rank_numeric",
-                                "call_imbalance_pct",
-                                "put_imbalance_pct",
                             ],
                             data=[],
                             page_size=25,
@@ -575,47 +523,11 @@ def populate_month_dropdown(search_value: str) -> list:
 
 
 @dash.callback(
-    Output("ms-sort-mode", "data"),
-    Input("ms-btn-sort-call-imb", "n_clicks"),
-    Input("ms-btn-sort-put-imb", "n_clicks"),
-    Input("ms-btn-sort-rank", "n_clicks"),
-    prevent_initial_call=True
-)
-def set_sort_mode(call_clicks, put_clicks, rank_clicks):
-    ctx = dash.callback_context
-    if not ctx.triggered:
-        return "rank"
-
-    button_id = ctx.triggered[0]["prop_id"].split(".")[0]
-
-    if button_id == "ms-btn-sort-call-imb":
-        return "call_imbalance"
-    if button_id == "ms-btn-sort-put-imb":
-        return "put_imbalance"
-    return "rank"
-
-
-@dash.callback(
-    Output("ms-btn-sort-call-imb", "color"),
-    Output("ms-btn-sort-put-imb", "color"),
-    Output("ms-btn-sort-rank", "color"),
-    Input("ms-sort-mode", "data"),
-)
-def update_sort_button_colors(sort_mode):
-    return (
-        "primary" if sort_mode == "call_imbalance" else "secondary",
-        "primary" if sort_mode == "put_imbalance" else "secondary",
-        "primary" if sort_mode == "rank" else "secondary",
-    )
-
-
-@dash.callback(
     Output("ms-table", "data"),
     Input("ms-search", "value"),
     Input("ms-month-dropdown", "value"),
-    Input("ms-sort-mode", "data"),
 )
-def update_ms_data(search_value: str, selected_month: str, sort_mode: str) -> list:
+def update_ms_data(search_value: str, selected_month: str) -> list:
     df = load_market_structure()
 
     # Only keep the original top 100 ranks
@@ -627,18 +539,7 @@ def update_ms_data(search_value: str, selected_month: str, sort_mode: str) -> li
     if df.empty:
         return []
 
-    if sort_mode == "call_imbalance":
-        df = df.sort_values(
-            by=["call_imbalance_pct", "imbalance_pct", "rank_numeric"],
-            ascending=[False, False, True]
-        )
-    elif sort_mode == "put_imbalance":
-        df = df.sort_values(
-            by=["put_imbalance_pct", "imbalance_pct", "rank_numeric"],
-            ascending=[False, False, True]
-        )
-    else:
-        df = df.sort_values("rank_numeric", ascending=True)
+    df = df.sort_values("rank_numeric", ascending=True)
 
     return df.to_dict("records")
 
