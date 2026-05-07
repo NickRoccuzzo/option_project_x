@@ -9,11 +9,164 @@ from playwright.sync_api import sync_playwright
 
 
 def build_yahoo_history_url(contract_symbol: str) -> str:
+    """Plain history URL — no period params — so Yahoo serves the full
+    available history.  Date filtering is handled in Python by filter_ytd()."""
     contract_symbol = (contract_symbol or "").strip().upper()
     return f"https://finance.yahoo.com/quote/{contract_symbol}/history/"
 
 
-def extract_underlying_ticker(contract_symbol: str) -> str | None:
+def _parse_yahoo_chart_json(payload: dict) -> pd.DataFrame:
+    """
+    Convert a Yahoo Finance chart API JSON payload into a normalised OHLCV
+    DataFrame.  Yahoo returns this from query1/query2.finance.yahoo.com when
+    the history page loads.
+
+    Expected shape:
+        payload["chart"]["result"][0]
+            .timestamp          – list of Unix seconds
+            .indicators.quote[0]  – {open, high, low, close, volume}
+            .indicators.adjclose[0].adjclose
+    """
+    try:
+        result    = payload["chart"]["result"][0]
+        timestamps = result.get("timestamp", [])
+        if not timestamps:
+            return pd.DataFrame()
+
+        quote    = result["indicators"]["quote"][0]
+        adjclose = (
+            result["indicators"]
+            .get("adjclose", [{}])[0]
+            .get("adjclose", [None] * len(timestamps))
+        )
+
+        df = pd.DataFrame({
+            "Date":      pd.to_datetime(timestamps, unit="s"),
+            "Open":      quote.get("open",   []),
+            "High":      quote.get("high",   []),
+            "Low":       quote.get("low",    []),
+            "Close":     quote.get("close",  []),
+            "Adj Close": adjclose,
+            "Volume":    quote.get("volume", []),
+        })
+
+        df["Date"] = df["Date"].dt.tz_localize(None).dt.normalize()
+        for col in ["Open", "High", "Low", "Close", "Adj Close", "Volume"]:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+
+        return df.dropna(subset=["Date"]).sort_values("Date").reset_index(drop=True)
+
+    except (KeyError, IndexError, TypeError):
+        return pd.DataFrame()
+
+
+def scrape_option_history_table(contract_symbol: str) -> dict:
+    """
+    Fetch Yahoo Finance option history for a given contract symbol.
+
+    Strategy (primary): intercept the XHR that Yahoo's history page fires to
+    query1/query2.finance.yahoo.com/…/chart/<SYMBOL>.  That JSON contains the
+    complete OHLCV series regardless of how many rows the DOM renders, so we
+    never have to fight partial/lazy rendering again.
+
+    Strategy (fallback): if the API response isn't captured (e.g. the request
+    shape changes), fall back to reading the visible DOM table rows.
+    """
+    contract_symbol = (contract_symbol or "").strip().upper()
+    url = build_yahoo_history_url(contract_symbol)
+
+    captured: list[dict] = []   # API JSON payloads caught by the response hook
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            # Realistic UA so Yahoo doesn't serve a degraded experience to
+            # headless Chromium (which is the root cause of the MTD-only issue).
+            user_agent=(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36"
+            ),
+            viewport={"width": 1280, "height": 900},
+        )
+        page = context.new_page()
+
+        # ── PRIMARY: intercept Yahoo's chart API XHR ────────────────────────
+        def on_response(response):
+            r = response.url
+            # Match query1 or query2, chart endpoint, for our symbol
+            if (
+                ("query1.finance.yahoo.com" in r or "query2.finance.yahoo.com" in r)
+                and "chart" in r
+                and contract_symbol in r.upper()
+            ):
+                try:
+                    captured.append(response.json())
+                except Exception:
+                    pass
+
+        page.on("response", on_response)
+
+        page.goto(url, wait_until="networkidle", timeout=30_000)
+
+        try:
+            page.get_by_role("button", name="Accept all").click(timeout=3000)
+            page.wait_for_timeout(800)
+        except Exception:
+            pass
+
+        page.wait_for_timeout(1_500)   # let any trailing XHRs settle
+
+        # ── Try to build DataFrame from intercepted payload ─────────────────
+        df = pd.DataFrame()
+        for payload in captured:
+            df = _parse_yahoo_chart_json(payload)
+            if not df.empty:
+                break
+
+        # ── FALLBACK: DOM table scraping ────────────────────────────────────
+        if df.empty:
+            rows = page.locator("table tbody tr")
+            data = []
+            for i in range(rows.count()):
+                cols = rows.nth(i).locator("td")
+                vals = [cols.nth(j).inner_text().strip() for j in range(cols.count())]
+                if len(vals) == 7:
+                    data.append(vals)
+
+            if data:
+                df = pd.DataFrame(
+                    data,
+                    columns=["Date", "Open", "High", "Low", "Close", "Adj Close", "Volume"]
+                )
+                df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+                for col in ["Open", "High", "Low", "Close", "Adj Close"]:
+                    df[col] = pd.to_numeric(
+                        df[col].astype(str).str.replace(",", "", regex=False),
+                        errors="coerce"
+                    )
+                df["Volume"] = pd.to_numeric(
+                    df["Volume"].astype(str).str.replace(",", "", regex=False),
+                    errors="coerce"
+                )
+                df = df.dropna(subset=["Date"]).sort_values("Date").reset_index(drop=True)
+
+        browser.close()
+
+    if df.empty:
+        return {
+            "contract_symbol": contract_symbol,
+            "history_url": url,
+            "history_df": pd.DataFrame(),
+            "error": "No historical data found (API interception and DOM fallback both empty)."
+        }
+
+    return {
+        "contract_symbol": contract_symbol,
+        "history_url": url,
+        "history_df": df,
+        "error": None
+    }
     """
     Extract underlying ticker from OCC/Yahoo-style contract symbol.
     Examples:
@@ -39,14 +192,26 @@ def scrape_option_history_table(contract_symbol: str) -> dict:
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
-        page.goto(url, wait_until="domcontentloaded")
-        page.wait_for_timeout(5000)
+        # networkidle waits until all XHRs triggered by the page have settled,
+        # ensuring the history table is fully populated before we read it.
+        # domcontentloaded fired too early — the table data arrives via a
+        # subsequent API call that a stateless headless session defaults to
+        # the last ~30 days for (hence only MTD rows were being captured).
+        page.goto(url, wait_until="networkidle", timeout=30_000)
 
         try:
             page.get_by_role("button", name="Accept all").click(timeout=3000)
-            page.wait_for_timeout(1000)
+            page.wait_for_timeout(800)
         except Exception:
             pass
+
+        # Belt-and-suspenders: wait until at least one table row is in the
+        # DOM, then give React a moment to finish rendering the rest.
+        try:
+            page.wait_for_selector("table tbody tr", timeout=15_000)
+        except Exception:
+            pass
+        page.wait_for_timeout(1_500)
 
         rows = page.locator("table tbody tr")
         data = []

@@ -14,8 +14,8 @@ class ThemeColors:
     TEXT_ON_DARK: str = "#ffffff"
 
     # PLOTLY GRAPH COLORS
-    BACKGROUND_COLOR: str = "#575757"
-    PAPER_BACKGROUND_COLOR: str = "#575757"
+    BACKGROUND_COLOR: str = "#2e2e2e"
+    PAPER_BACKGROUND_COLOR: str = "#2e2e2e"
 
     # X-AXIS Expiry Dates Font Size
     EXPIRATION_DATES_FONT_SIZE: int = 13
@@ -25,8 +25,8 @@ class ThemeColors:
     TITLE_FONT_SIZE: int = 22
 
     # OPEN-INTEREST Bar Graphs (OI)
-    BAR_CALL_COLOR: str = "#397D75"
-    BAR_PUT_COLOR: str = "#ed6a24"
+    BAR_CALL_COLOR: str = "#a3f7d9"
+    BAR_PUT_COLOR: str = "#fca977"
 
     # MAX_CALL // MAX_PUT OI-squares
     # SHAPE
@@ -56,7 +56,7 @@ class ThemeColors:
 
     # Annotations
     ANNOTATION_BG: str = "#515452"
-    ANNOTATION_FONT_SIZE: int = 10
+    ANNOTATION_FONT_SIZE: int = 9
 
     # Volume highlight markers
     POSITIVE_COLOR: str = "#32a852"
@@ -132,7 +132,7 @@ BASE_LAYOUT = {
         "linecolor": "#444444",
         "linewidth": 0.5,
         "showgrid": False,
-        "zeroline": True,
+        "zeroline": False,
         "zerolinecolor": "rgba(136,136,136,0.25)",
         "zerolinewidth": 0.5
     },

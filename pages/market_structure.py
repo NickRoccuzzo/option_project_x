@@ -51,12 +51,6 @@ logger = logging.getLogger(__name__)
 
 dash.register_page(__name__, path="/market-structure", name="Top Plays")
 
-MONTH_NAMES = {
-    '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr',
-    '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug',
-    '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'
-}
-
 MONEY_FMT = Format(
     symbol=Symbol.yes,
     symbol_prefix='$',
@@ -65,14 +59,6 @@ MONEY_FMT = Format(
     scheme=Scheme.fixed,
     precision=0
 )
-
-
-def format_month_display(yyyy_mm: str) -> str:
-    try:
-        year, month = yyyy_mm.split('-')
-        return f"{MONTH_NAMES.get(month, month)} {year}"
-    except (ValueError, AttributeError):
-        return str(yyyy_mm)
 
 
 def load_market_structure() -> pd.DataFrame:
@@ -219,22 +205,7 @@ def load_market_structure() -> pd.DataFrame:
     return df.sort_values("rank_numeric").reset_index(drop=True)
 
 
-def get_month_options(df: pd.DataFrame, search_filter: str) -> list:
-    if df.empty:
-        return []
-
-    search_up = search_filter.upper()
-    if search_up:
-        df = df[df["symbol"].str.upper().str.contains(search_up, na=False)]
-
-    if df.empty:
-        return []
-
-    months = df["expiration_date"].str[:7].unique()
-    return [{"label": format_month_display(m), "value": m} for m in sorted(months)]
-
-
-def filter_data(df: pd.DataFrame, search_str: str, month_str: str) -> pd.DataFrame:
+def filter_data(df: pd.DataFrame, search_str: str, type_filter: str) -> pd.DataFrame:
     if df.empty:
         return df
 
@@ -242,8 +213,8 @@ def filter_data(df: pd.DataFrame, search_str: str, month_str: str) -> pd.DataFra
     if search_up:
         df = df[df["symbol"].str.upper().str.contains(search_up, na=False)]
 
-    if month_str:
-        df = df[df["expiration_date"].str.startswith(month_str)]
+    if type_filter:
+        df = df[df["structure"].str.upper() == type_filter.upper()]
 
     return df
 
@@ -294,16 +265,19 @@ layout = html.Div([
                     }
                 ),
 
-                html.Label("Month", style={
+                html.Label("Type", style={
                     "fontSize": "12px",
                     "color": ThemeColors.TEXT_PRIMARY,
                     "marginBottom": "4px",
                     "display": "block"
                 }),
                 dcc.Dropdown(
-                    id="ms-month-dropdown",
-                    options=[],
-                    placeholder="All months",
+                    id="ms-type-filter",
+                    options=[
+                        {"label": "Bullish", "value": "BULLISH"},
+                        {"label": "Bearish", "value": "BEARISH"},
+                    ],
+                    placeholder="All types",
                     clearable=True,
                     style={
                         "width": "100%",
@@ -510,31 +484,18 @@ layout = html.Div([
 # ══════════════════════════════════════════════════════════════════════════════
 
 @dash.callback(
-    Output("ms-month-dropdown", "options"),
-    Input("ms-search", "value"),
-)
-def populate_month_dropdown(search_value: str) -> list:
-    df = load_market_structure()
-
-    if not df.empty:
-        df = df[df["rank_numeric"] <= 100].copy()
-
-    return get_month_options(df, search_value or "")
-
-
-@dash.callback(
     Output("ms-table", "data"),
     Input("ms-search", "value"),
-    Input("ms-month-dropdown", "value"),
+    Input("ms-type-filter", "value"),
 )
-def update_ms_data(search_value: str, selected_month: str) -> list:
+def update_ms_data(search_value: str, type_filter: str) -> list:
     df = load_market_structure()
 
     # Only keep the original top 100 ranks
     if not df.empty:
-        df = df[df["rank_numeric"] <= 100].copy()
+        df = df[df["rank_numeric"] <= 150].copy()
 
-    df = filter_data(df, search_value or "", selected_month or "")
+    df = filter_data(df, search_value or "", type_filter or "")
 
     if df.empty:
         return []
@@ -582,15 +543,15 @@ def update_preview(active_cell, oi_clicks, premium_clicks, rows, page_current, p
         return placeholder_fig("Select a ticker on the left"), oi_color, premium_color
 
     page_current = page_current or 0
-    page_size    = page_size    or 25
-    abs_idx      = page_current * page_size + active_cell.get("row", 0)
+    page_size = page_size    or 25
+    abs_idx = page_current * page_size + active_cell.get("row", 0)
 
     if abs_idx < 0 or abs_idx >= len(rows):
         return placeholder_fig("Select a ticker on the left"), oi_color, premium_color
 
-    row_data            = rows[abs_idx]
-    symbol              = row_data.get("symbol")
-    expiration_date     = row_data.get("expiration_date")
+    row_data = rows[abs_idx]
+    symbol = row_data.get("symbol")
+    expiration_date = row_data.get("expiration_date")
     highlight_structure = (row_data.get("structure") or "").strip().upper()
 
     if not symbol:
