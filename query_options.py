@@ -21,9 +21,9 @@ import yfinance as yf
 TICKERS_FILE = 'tickers.json'
 
 # // SQLiteDB File (/local) -- option chain data is stored here:
-DB_BASENAME    = f"options_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+DB_BASENAME = f"options_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
 SQLITE_DB_FILE = os.path.abspath(DB_BASENAME)
-DB_URL         = f"sqlite:///{SQLITE_DB_FILE}"
+DB_URL = f"sqlite:///{SQLITE_DB_FILE}"
 
 # Make sure helper modules use the same DB file
 os.environ["DB_URL"] = DB_URL
@@ -369,7 +369,7 @@ def main():
     ]
 
     # ── Main ingest loop ─────────────────────────────────────────────────────
-    options_dictionary    = []
+    options_dictionary = []
     unusual_volume_report = []
 
     for info in all_tickers:
@@ -392,7 +392,7 @@ def main():
             time.sleep(1.1)
             continue
 
-        rows_this_ticker    = []
+        rows_this_ticker = []
         unusual_this_ticker = []
 
         # 1) Pull every expiration
@@ -412,18 +412,18 @@ def main():
             # OTM premium totals — computed here where spot_price is known
             # Premium = OI * lastPrice * 100  (dollar value of open interest)
             calls_df = row.get("_calls_df")
-            puts_df  = row.get("_puts_df")
+            puts_df = row.get("_puts_df")
             if calls_df is not None and puts_df is not None:
                 sp = float(spot_price)
-                c  = calls_df.copy()
-                p  = puts_df.copy()
+                c = calls_df.copy()
+                p = puts_df.copy()
                 c["_prem"] = c["openInterest"] * c["lastPrice"].fillna(0) * 100
                 p["_prem"] = p["openInterest"] * p["lastPrice"].fillna(0) * 100
                 row["otm_call_premium_total"] = int(c.loc[c["strike"] > sp, "_prem"].sum())
-                row["otm_put_premium_total"]  = int(p.loc[p["strike"] < sp, "_prem"].sum())
+                row["otm_put_premium_total"] = int(p.loc[p["strike"] < sp, "_prem"].sum())
             else:
                 row["otm_call_premium_total"] = 0
-                row["otm_put_premium_total"]  = 0
+                row["otm_put_premium_total"] = 0
                 row.pop("_calls_df", None)
                 row.pop("_puts_df", None)
 
@@ -468,7 +468,7 @@ def main():
             upsert_unusual_report(unusual_this_ticker)
 
         # ── Compute & upsert Market Structure for this ticker ─────────────────
-        conn  = sqlite3.connect(SQLITE_DB_FILE)
+        conn = sqlite3.connect(SQLITE_DB_FILE)
         df_ms = pd.read_sql_query(
             """
             SELECT
@@ -538,9 +538,9 @@ def main():
             # Pick top row
             idx = df_ms["final_score"].idxmax()
             top = df_ms.loc[[idx]].copy()
-            top["pct_diff"]    = (top["pct_diff"] * 100).round(1)
-            top["avg_oi"]      = top["avg_oi"].round(0).astype(int)
-            top["pairedness"]  = top["pairedness"].round(2)
+            top["pct_diff"] = (top["pct_diff"] * 100).round(1)
+            top["avg_oi"] = top["avg_oi"].round(0).astype(int)
+            top["pairedness"] = top["pairedness"].round(2)
             top["final_score"] = top["final_score"].round(2)
             top["expiration_date"] = top["expiration_date"].dt.strftime("%Y-%m-%d")
 
@@ -562,13 +562,13 @@ def main():
         # filter used by market structure.
 
         if prev_db_path is not None and rows_this_ticker:
-            now_iso      = datetime.now().isoformat(timespec="seconds")
+            now_iso = datetime.now().isoformat(timespec="seconds")
             prev_db_name = prev_db_path.name
             curr_db_name = os.path.basename(SQLITE_DB_FILE)
 
             diff_rows = []
             for oc_row in rows_this_ticker:
-                exp  = oc_row["expiration_date"]
+                exp = oc_row["expiration_date"]
                 prev_rec = prev_oi.get((sym, exp))
                 if prev_rec is None:
                     continue  # expiry not in prev snapshot — no meaningful delta
@@ -581,9 +581,9 @@ def main():
                 except Exception:
                     dte = None
 
-                sp_prev   = prev_rec["spot"]
-                sp_curr   = float(oc_row.get("spot_price") or 0)
-                spot_chg  = round(((sp_curr / sp_prev) - 1.0) * 100, 4) if sp_prev else 0.0
+                sp_prev = prev_rec["spot"]
+                sp_curr = float(oc_row.get("spot_price") or 0)
+                spot_chg = round(((sp_curr / sp_prev) - 1.0) * 100, 4) if sp_prev else 0.0
 
                 coi_prev = prev_rec["call_oi"]
                 coi_curr = int(oc_row["call_options_OI_sum"])
@@ -628,3 +628,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
