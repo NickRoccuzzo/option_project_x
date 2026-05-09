@@ -14,8 +14,8 @@ class ThemeColors:
     TEXT_ON_DARK: str = "#ffffff"
 
     # PLOTLY GRAPH COLORS
-    BACKGROUND_COLOR: str = "#2e2e2e"
-    PAPER_BACKGROUND_COLOR: str = "#2e2e2e"
+    BACKGROUND_COLOR: str = "#020302"
+    PAPER_BACKGROUND_COLOR: str = "#020302"
 
     # X-AXIS Expiry Dates Font Size
     EXPIRATION_DATES_FONT_SIZE: int = 13
@@ -25,7 +25,7 @@ class ThemeColors:
     TITLE_FONT_SIZE: int = 22
 
     # OPEN-INTEREST Bar Graphs (OI)
-    BAR_CALL_COLOR: str = "#a3f7d9"
+    BAR_CALL_COLOR: str = "#6ad499"
     BAR_PUT_COLOR: str = "#fca977"
 
     # MAX_CALL // MAX_PUT OI-squares

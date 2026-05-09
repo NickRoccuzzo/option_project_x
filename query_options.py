@@ -12,23 +12,24 @@ from datetime import datetime, date as _date
 from pathlib import Path
 
 ########################################################################################################################
-# // INITIAL SETUP AND HELPER FUNCTIONS
-
-# // Option Chain Data Source -- yfinance:
+# Data configurations and setup:
+# ( Option Chain DATA ):
+# ( current: yfinance module )
 import yfinance as yf
 
-# // 'Source of Truth' for tickers -- sectors/industries/tickers:
+# ( TICKER FILE ):
+# (contains: {Sectors}{Industries}{Tickers}):
 TICKERS_FILE = 'tickers.json'
 
-# // SQLiteDB File (/local) -- option chain data is stored here:
+# ( SQLITE DB FILE ) <-- option chain data stored here:
 DB_BASENAME = f"options_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
 SQLITE_DB_FILE = os.path.abspath(DB_BASENAME)
 DB_URL = f"sqlite:///{SQLITE_DB_FILE}"
 
-# Make sure helper modules use the same DB file
 os.environ["DB_URL"] = DB_URL
+# (Used for helper modules, so they use the same DB file)
 
-# // Logging config
+# // LOGGING:
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
@@ -54,8 +55,8 @@ def safe_divide(n: float, d: float) -> float:
 def interpret_unusualness(r: float) -> str:
     if r is None or not np.isfinite(r) or r <= 4.0:
         return "unranked"
-    if r <= 5.0:  return "4-5x"
-    if r <= 7.0:  return "5-7x"
+    if r <= 5.0: return "4-5x"
+    if r <= 7.0: return "5-7x"
     if r <= 10.0: return "7-10x"
     if r <= 20.0: return "10-20x"
     if r <= 40.0: return "20-40x"
@@ -65,10 +66,10 @@ def interpret_unusualness(r: float) -> str:
 
 UNUSUAL_THRESHOLDS = {"4-5x", "5-7x", "7-10x", "10-20x", "20-40x", "40-60x", "60x"}
 
-# // Used for 'market structure report' downstream (dash page: market_structure.py)
+# ( Used for 'market structure report' downstream (option_project_x/pages/market_structure) )
 OTM_THRESHOLD = 0.30  # ±30% OTM
 
-# // Regex for matching timestamped snapshot filenames — safe to define at module level
+# ( Regex for matching timestamped snapshot filenames — safe to define at module level )
 DIFF_TS_RE = re.compile(r"options_(\d{8}_\d{6})\.db")
 
 
@@ -98,7 +99,7 @@ _OI_EMPTY = (None, 0.0, 0, 0.0, 0)
 
 def _top3_by_oi(df: pd.DataFrame):
     """
-    From a calls or puts DataFrame, return the top-3 contracts ranked by open interest.
+    From a calls or puts DataFrame, return the top-3 contracts ranked by Open Interest (OI).
 
     Returns
     -------
@@ -118,7 +119,7 @@ def _top3_by_oi(df: pd.DataFrame):
     contracts = []
     for i in range(3):
         if i < len(sorted_df):
-            row     = sorted_df.iloc[i]
+            row = sorted_df.iloc[i]
             premium = int(row.openInterest * float(row.lastPrice) * 100)
             contracts.append((
                 row.strike,
@@ -195,12 +196,12 @@ def pull_option_chain(ticker, expiration_date):
         ['volume', 'openInterest', 'impliedVolatility']].fillna(0)
 
     # // OI-Based Logic — top 3 contracts for calls and puts
-    calls_sorted_by_OI,      (call_1st, call_2nd, call_3rd) = _top3_by_oi(calls)
-    put_options_sorted_by_OI, (put_1st,  put_2nd,  put_3rd)  = _top3_by_oi(puts)
+    calls_sorted_by_OI, (call_1st, call_2nd, call_3rd) = _top3_by_oi(calls)
+    put_options_sorted_by_OI, (put_1st,  put_2nd,  put_3rd) = _top3_by_oi(puts)
 
     # SUM of option chains 'openInterest'
     call_options_OI_sum = calls.openInterest.sum()
-    put_options_OI_sum  = puts.openInterest.sum()
+    put_options_OI_sum = puts.openInterest.sum()
 
     # // Volume-based logic (with IV)
     valid_call_vol = calls[calls.volume > 0]
@@ -316,7 +317,7 @@ def main():
     # the previous DB file. Cost: one read at startup (~200ms). Zero I/O per ticker.
 
     prev_db_path = None
-    prev_oi      = {}   # (ticker, expiration_date) → {"call_oi": int, "put_oi": int, "spot": float}
+    prev_oi = {}   # (ticker, expiration_date) → {"call_oi": int, "put_oi": int, "spot": float}
 
     prev_candidates = sorted(
         [
