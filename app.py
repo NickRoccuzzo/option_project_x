@@ -28,7 +28,7 @@ app.layout = html.Div([
     html.H1(
         dcc.Link(
             html.Img(
-                src="/assets/TitlePage.png",
+                src="assets/TitlePage1.PNG",
                 style={
                     "display": "block",
                     "margin": "0 0 0.5px 0",

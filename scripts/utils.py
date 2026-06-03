@@ -688,11 +688,3 @@ def make_option_chain_figure(
 
     finalize_fig(fig)
     return fig
-
-
-
-def strip_html(raw: str) -> str:
-    if not raw:
-        return ""
-    # remove any <tag>…</tag> or self-closing <tag/>
-    return re.sub(r"<[^>]*>", "", raw)

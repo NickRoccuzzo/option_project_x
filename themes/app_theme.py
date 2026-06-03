@@ -25,8 +25,8 @@ class ThemeColors:
     TITLE_FONT_SIZE: int = 22
 
     # OPEN-INTEREST Bar Graphs (OI)
-    BAR_CALL_COLOR: str = "#6ad499"
-    BAR_PUT_COLOR: str = "#fca977"
+    BAR_CALL_COLOR: str = "#54637a"
+    BAR_PUT_COLOR: str = "#876c5b"
 
     # MAX_CALL // MAX_PUT OI-squares
     # SHAPE
