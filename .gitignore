@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+
+# Data and logs (snapshots are rebuilt by query_options.py)
+*.db
+*.log
+
+# Local-only pages
+option_project_x/pages/market_structure.py
+
+# Environments and secrets
+venv/
+.venv/
+env/
+.env
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+front_expiry_flow.py
+snapshot-diff.py
+TitlePage1.PNG
+single_ticker_option_chain_pull.py

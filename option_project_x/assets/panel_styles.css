@@ -1,0 +1,65 @@
+/* Colors come from themes/app_theme.py (CSS_VARS); app.py sets them on :root. */
+
+/* Base panel styling */
+.panel {
+  position: relative;
+  border: 2px solid var(--panel-border);          /* subtle outline */
+  border-radius: 5px;
+  background-color: var(--panel-bg);       /* darker greyish to match dropdown theme */
+  transition:
+    box-shadow 2.0s ease,
+    transform 2.0s ease,
+    outline-color 2.0s ease;
+}
+
+/* Soft shadow at rest */
+.panel {
+  box-shadow: 0 10.8px 5.4px var(--panel-shadow);
+}
+
+/* Hover: lift + deeper shadow + colored outline */
+.panel:hover {
+  transform: translateY(-1.0px);                        /* lift */
+  box-shadow: 0 9.2px 14.4px var(--panel-shadow-hover);           /* deeper shadow */
+  outline: 2px solid var(--panel-hover-outline);               /* softer glow */
+  outline-offset: 1.8px;                                /* slightly less offset */
+}
+
+/* When focused (for keyboard/tab), show a more accessible outline */
+.panel:focus-within {
+  outline: 2px dashed var(--panel-focus-outline);
+  outline-offset: 1.5px;
+}
+
+/* Override table background to match the darker theme */
+.dash-table-container {
+  background-color: var(--panel-bg) !important;
+}
+
+.dash-table-container .dash-spreadsheet-container {
+  background-color: var(--panel-bg) !important;
+}
+
+/* Make table cells blend with the darker background */
+.dash-table-container .dash-spreadsheet-inner table {
+  background-color: transparent !important;
+}
+
+/* Adjust table row backgrounds for better contrast on dark grey */
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr {
+  background-color: var(--table-row-tint) !important;
+}
+
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr:hover {
+  background-color: var(--table-row-hover-tint) !important;
+}
+
+/* Keep header slightly lighter for distinction */
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner th {
+  background-color: var(--table-header-bg) !important;
+}
+
+/* Hide the "Toggle Columns" button Dash adds to tables that use hidden_columns */
+.dash-table-container .show-hide {
+  display: none !important;
+}
