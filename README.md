@@ -1,8 +1,8 @@
 # option_project_x
 
-A Dash app for reading the options market at a glance. It snapshots option chains
+A Dash app for reading the options market at a glance. It snapshots option chain data
 from Yahoo Finance's free API (yfinance) into SQLite, then turns them into interactive views: where open
-interest and premium are concentrated, which contracts are trading far above
+interest (OI) and premium are concentrated, which contracts are trading far above
 normal, and which strikes are drawing paired call/put positioning.
 
 <p align="center">
