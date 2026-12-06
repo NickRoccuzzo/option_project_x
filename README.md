@@ -39,10 +39,13 @@ normal, and which strikes are drawing paired call/put positioning.
 
 ---
 
+---
+
 ## 'Nodes'
-<sub><i>Strikes where call and put open-interest premium stack up together.</i></sub>
+<sub><i>Strikes where call and put open-interest premium stack up together under the same expiration date.</i></sub>
 
 - Call and put OI premium at the same (or nearly the same) strike, ranked by size, tightness and share of chain, with a lean toward calls or puts.
+- The price of a stock tends to gravitate towards these areas during markup and markdown phases.
 
 <p align="center">
   <img src="docs/screenshots/nodes.png" width="850" alt="Nodes">
