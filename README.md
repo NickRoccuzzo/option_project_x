@@ -35,6 +35,7 @@ normal, and which strikes are drawing paired call/put positioning.
 </p>
 
 - **Contract history:** click any contract square to see its year-to-date volume next to the stock's 1-year price.
+- **Hover for information:** You can hover the mouse cursor over any of the squares (contracts) to gain information regarding open interest, premium, and volume seen that day
 - **Live Query:** tickers not in the snapshot can be pulled live with the <i>Live Query</i> checkbox.
 
 ---
