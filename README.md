@@ -12,13 +12,16 @@ normal, and which strikes are drawing paired call/put positioning.
 ### Home: option chain viewer
 Search one or more tickers (`NVDA, MU AAPL`) to see each chain across every expiration:
 - The top-2 open-interest strikes per side, sized by OI or by $ premium (toggle).  This provides the user with a total of 4 contracts per expiration date:
-  ![Home](docs/screenshots/home_breakdown_1.png)
+
+![Home](docs/screenshots/home_breakdown_1.png)
   
 - The largest-premium call is highlighted gold and the largest-premium put purple to instantly draw attention to where the largest amount of money is focused on the option chain:
-  ![Home](docs/screenshots/home_breakdown_2.png)
+
+![Home](docs/screenshots/home_breakdown_2.png)
   
 - The top-volume contracts are called out based on the cached SQLite DB results from the most recent query, or, if a live query is run, these may be subject to change:
-  ![Home](docs/screenshots/home_breakdown_3.png)
+
+![Home](docs/screenshots/home_breakdown_3.png)
 
   
 - Click any contract square to see its year-to-date volume history next to the stock's 1-year price.
