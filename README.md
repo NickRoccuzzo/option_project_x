@@ -19,19 +19,19 @@ normal, and which strikes are drawing paired call/put positioning.
 - **Top open interest:** the top-2 OI strikes per side, sized by OI or by $ premium (toggle), giving 4 contracts per expiration.
 
 <p align="center">
-  <img src="docs/screenshots/home_breakdown_1.png" width="850" alt="Top open interest per expiration">
+  <img src="docs/screenshots/home_breakdown_1.png" alt="Top open interest per expiration">
 </p>
 
 - **Biggest money:** the largest-premium call is highlighted gold and the largest-premium put purple, so you instantly see where the most money sits on the chain.
 
 <p align="center">
-  <img src="docs/screenshots/home_breakdown_2.png" width="850" alt="Largest premium call and put">
+  <img src="docs/screenshots/home_breakdown_2.png" alt="Largest premium call and put">
 </p>
 
 - **Top volume:** the highest-volume contracts are called out from the latest cached snapshot, or from a live query if one is run.
 
 <p align="center">
-  <img src="docs/screenshots/home_breakdown_3.png" width="850" alt="Top volume callouts">
+  <img src="docs/screenshots/home_breakdown_3.png" alt="Top volume callouts">
 </p>
 
 - **Contract history:** click any contract square to see its year-to-date volume next to the stock's 1-year price.
