@@ -5,41 +5,62 @@ from Yahoo Finance into SQLite, then turns them into interactive views: where op
 interest and premium are concentrated, which contracts are trading far above
 normal, and which strikes are drawing paired call/put positioning.
 
-![Home](docs/screenshots/home.png)
+<p align="center">
+  <img src="docs/screenshots/home.png" width="850" alt="Home">
+</p>
 
 ## Pages
 
-### Home: option chain viewer
-Search one or more tickers (`NVDA, MU AAPL`) to see each chain across every expiration:
-- The top-2 open-interest strikes per side, sized by OI or by $ premium (toggle).  This provides the user with a total of 4 contracts per expiration date:
+---
 
-![Home](docs/screenshots/home_breakdown_1.png)
-  
-- The largest-premium call is highlighted gold and the largest-premium put purple to instantly draw attention to where the largest amount of money is focused on the option chain:
+## Home
+<sub><i>Option chain viewer. Search one or more tickers (<code>NVDA, MU AAPL</code>) to see each chain across every expiration.</i></sub>
 
-![Home](docs/screenshots/home_breakdown_2.png)
-  
-- The top-volume contracts are called out based on the cached SQLite DB results from the most recent query, or, if a live query is run, these may be subject to change:
+- **Top open interest:** the top-2 OI strikes per side, sized by OI or by $ premium (toggle), giving 4 contracts per expiration.
 
-![Home](docs/screenshots/home_breakdown_3.png)
+<p align="center">
+  <img src="docs/screenshots/home_breakdown_1.png" width="850" alt="Top open interest per expiration">
+</p>
 
-  
-- Click any contract square to see its year-to-date volume history next to the stock's 1-year price.
-- Tickers that aren't in the snapshot can be queried live by selecting the 'Live Query' checkbox:
+- **Biggest money:** the largest-premium call is highlighted gold and the largest-premium put purple, so you instantly see where the most money sits on the chain.
 
+<p align="center">
+  <img src="docs/screenshots/home_breakdown_2.png" width="850" alt="Largest premium call and put">
+</p>
 
+- **Top volume:** the highest-volume contracts are called out from the latest cached snapshot, or from a live query if one is run.
 
-### Unusual Volume
-Contracts trading far above their open interest, with a chain preview on click.
+<p align="center">
+  <img src="docs/screenshots/home_breakdown_3.png" width="850" alt="Top volume callouts">
+</p>
+
+- **Contract history:** click any contract square to see its year-to-date volume next to the stock's 1-year price.
+- **Live Query:** tickers not in the snapshot can be pulled live with the <i>Live Query</i> checkbox.
+
+---
+
+## Unusual Volume
+<sub><i>Contracts trading far above their open interest, with a chain preview on click.</i></sub>
+
 - **By Premium:** one row per contract, ranked by premium spent. The volume cell is shaded by how unusual it is, from 10x to 40x+.
 - **Relative to Chain:** unusual premium rolled up per ticker and side, measured against the premium already open on that side of the whole chain. $3M of calls on a $600K call chain ranks above a bigger print on a chain that dwarfs it.
 
-![Unusual Volume](docs/screenshots/unusual.png)
+<p align="center">
+  <img src="docs/screenshots/unusual.png" width="850" alt="Unusual Volume">
+</p>
 
-### Nodes
-Strike "nodes": call and put open-interest premium stacked at the same (or nearly the same) strike, ranked by size, tightness and share of chain, with a lean toward calls or puts.
+---
 
-![Nodes](docs/screenshots/nodes.png)
+## Nodes
+<sub><i>Strikes where call and put open-interest premium stack up together.</i></sub>
+
+- Call and put OI premium at the same (or nearly the same) strike, ranked by size, tightness and share of chain, with a lean toward calls or puts.
+
+<p align="center">
+  <img src="docs/screenshots/nodes.png" width="850" alt="Nodes">
+</p>
+
+---
 
 ## How it works
 
