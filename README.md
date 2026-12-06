@@ -13,7 +13,7 @@ normal, and which strikes are drawing paired call/put positioning.
 
 ---
 
-## Home
+## 'Home'
 <sub><i>Option chain viewer. Search one or more tickers (<code>NVDA, MU AAPL</code>) to see each chain across every expiration.</i></sub>
 
 - **Top open interest:** the top-2 OI strikes per side, sized by OI or by $ premium (toggle), giving 4 contracts per expiration.
@@ -39,19 +39,7 @@ normal, and which strikes are drawing paired call/put positioning.
 
 ---
 
-## Unusual Volume
-<sub><i>Contracts trading far above their open interest, with a chain preview on click.</i></sub>
-
-- **By Premium:** one row per contract, ranked by premium spent. The volume cell is shaded by how unusual it is, from 10x to 40x+.
-- **Relative to Chain:** unusual premium rolled up per ticker and side, measured against the premium already open on that side of the whole chain. $3M of calls on a $600K call chain ranks above a bigger print on a chain that dwarfs it.
-
-<p align="center">
-  <img src="docs/screenshots/unusual.png" width="850" alt="Unusual Volume">
-</p>
-
----
-
-## Nodes
+## 'Nodes'
 <sub><i>Strikes where call and put open-interest premium stack up together.</i></sub>
 
 - Call and put OI premium at the same (or nearly the same) strike, ranked by size, tightness and share of chain, with a lean toward calls or puts.
@@ -61,6 +49,19 @@ normal, and which strikes are drawing paired call/put positioning.
 </p>
 
 ---
+
+---
+
+## 'Unusual Volume'
+<sub><i>Contracts trading far above their open interest, with a chain preview on click.</i></sub>
+
+- **By Premium:** one row per contract, ranked by premium spent. The volume cell is shaded by how unusual it is, from 10x to 40x+.
+- **Relative to Chain:** unusual premium rolled up per ticker and side, measured against the premium already open on that side of the whole chain. $3M of calls on a $600K call chain ranks above a bigger print on a chain that dwarfs it.
+
+<p align="center">
+  <img src="docs/screenshots/unusual.png" width="850" alt="Unusual Volume">
+</p>
+
 
 ## How it works
 
