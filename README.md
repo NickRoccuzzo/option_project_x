@@ -23,7 +23,7 @@ normal, and which strikes are drawing paired call/put positioning.
   <img src="docs/screenshots/home_breakdown_1.png" alt="Top open interest per expiration">
 </p>
 
-- **Biggest money:** the largest-premium call is highlighted gold and the largest-premium put purple, so you instantly see where the most money sits on the chain.
+- **Biggest money:** the largest-premium call contract is highlighted with a gold color and the largest-premium put contract is highlighted with purple, so you instantly see where the most money sits on the chain.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_2.png" alt="Largest premium call and put">
