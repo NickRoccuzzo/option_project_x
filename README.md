@@ -17,11 +17,19 @@ normal, and which strikes are drawing paired call/put positioning.
 <sub><i>The main page and option chain viewer. Search one or more tickers (<code>NVDA, MU, AAPL</code>) to see each one's full option chain across every available expiration date. Toggle the chain between <b>Open Interest</b> and <b>Premium</b> to compare where contracts are concentrated against where the money is concentrated. The two views often tell different stories.</i></sub>
 
 
+- **Live Query:** tickers not in the snapshot can be pulled live with the <i>Live Query</i> checkbox.
+
+<p align="center">
+  <img src="docs/screenshots/home_breakdown_6.png" alt="live_check">
+</p>
+
+
 - **Square markers:** Each expiration date shows 4 individual contracts, the top 2 call contracts (green) and the top 2 put contracts (red). They're ranked and sized by open interest or by $ premium, depending on the toggle the user chooses at the top of the page.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_1.png" alt="Top open interest per expiration">
 </p>
+
 
 - **Biggest money:** the largest-premium call contract is highlighted with a gold color and the largest-premium put contract is highlighted with purple, so you instantly see where the most money sits on the chain.
 
@@ -29,11 +37,13 @@ normal, and which strikes are drawing paired call/put positioning.
   <img src="docs/screenshots/home_breakdown_2.png" alt="Largest premium call and put">
 </p>
 
+
 - **Top volume:** the highest-volume contracts are called out from the latest cached snapshot, or from a live query if one is run.  This allows the user to quickly see which contracts saw the largest volume on that given query.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_3.png" alt="Top volume callouts">
 </p>
+
 
 - **Contract history:** click any contract square to see its year-to-date volume next to the stock's 1-year price.
 
@@ -41,17 +51,14 @@ normal, and which strikes are drawing paired call/put positioning.
   <img src="docs/screenshots/home_breakdown_4.png" alt="contract history">
 </p>
 
+
 - **Hover for information:** You can hover the mouse cursor over any of the squares (contracts) to gain information regarding open interest, premium, and volume seen that day:
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_5.png" alt="contract information">
 </p>
 
-- **Live Query:** tickers not in the snapshot can be pulled live with the <i>Live Query</i> checkbox.
 
-<p align="center">
-  <img src="docs/screenshots/home_breakdown_6.png" alt="live_check">
-</p>
 
 ---
 
