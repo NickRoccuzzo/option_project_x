@@ -16,7 +16,8 @@ normal, and which strikes are drawing paired call/put positioning.
 ## 'Home'
 <sub><i>The main page and option chain viewer. Search one or more tickers (<code>NVDA, MU, AAPL</code>) to see each one's full option chain across every available expiration date. Toggle the chain between <b>Open Interest</b> and <b>Premium</b> to compare where contracts are concentrated against where the money is concentrated. The two views often tell different stories.</i></sub>
 
-- **Top open interest:** the top-2 OI strikes per side, sized by OI or by $ premium (toggle), giving 4 contracts per expiration.
+
+- **Square markers:** Each expiration shows 4 contracts, the top 2 calls and the top 2 puts. They're ranked and sized by open interest or by $ premium, depending on the toggle.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_1.png" alt="Top open interest per expiration">
