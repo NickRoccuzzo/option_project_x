@@ -45,7 +45,7 @@ normal, and which strikes are drawing paired call/put positioning.
 </p>
 
 
-- **Contract history:** click any contract square to see its year-to-date volume next to the stock's 1-year price.
+- **Contract history:** The user can manually click on any of the contract squares across the chain to then access a pop-up window which shows that contract's year-to-date volume next to the stock's 1-year price.  This is how the user can diagnose when the majority of the open interest was established and if it was very recently, or at an earlier time.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_4.png" alt="contract history">
