@@ -24,7 +24,7 @@ normal, and which strikes are drawing paired call/put positioning.
 </p>
 
 
-- **Square markers:** Each expiration date shows 4 individual contracts, the top 2 call contracts (green) and the top 2 put contracts (red). They're ranked and sized by open interest or by $ premium, depending on the toggle the user chooses at the top of the page.
+- **Square markers:** Each expiration date for an option chain will contain 4 individual contracts, the top 2 call contracts (green) and the top 2 put contracts (red). They're ranked and sized by open interest or by $ premium, depending on the toggle the user chooses at the top of the page.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_1.png" alt="Top open interest per expiration">
