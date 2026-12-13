@@ -31,7 +31,7 @@ normal, and which strikes are drawing paired call/put positioning.
 </p>
 
 
-- **Biggest money:** the largest-premium call contract is highlighted with a gold color and the largest-premium put contract is highlighted with purple, so you instantly see where the most money sits on the chain.
+- **Biggest money:** the call contract containing the largest-premium is highlighted with a gold color, and the put contract containing the largest-premium is highlighted with purple, so you can instantly see where the most money sits across the entire chain.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_2.png" alt="Largest premium call and put">
