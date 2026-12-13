@@ -17,7 +17,7 @@ normal, and which strikes are drawing paired call/put positioning.
 <sub><i>The main page and option chain viewer. Search one or more tickers (<code>NVDA, MU, AAPL</code>) to see each one's full option chain across every available expiration date. Toggle the chain between <b>Open Interest</b> and <b>Premium</b> to compare where contracts are concentrated against where the money is concentrated. The two views often tell different stories.</i></sub>
 
 
-- **Live Query:** tickers not in the SQLite snapshot can be pulled live with the <i>Live Query</i> checkbox.  This allows the tool the be used without any prior SQLite file queried.  Even if you do not check this box, if the ticker/SQLite.db file is not found, the program will default to querying the ticker live from yfinance's API.
+- **Live Query:** tickers not in the SQLite snapshot can be pulled live with the <i>Live Query</i> checkbox outlined below.  This also allows the tool the be used <i>without</i> any SQLite.db file in place, allowing users to still view option chains at their discretion.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_6.png" alt="live_check">
