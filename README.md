@@ -38,7 +38,7 @@ normal, and which strikes are drawing paired call/put positioning.
 </p>
 
 
-- **Top volume:** the highest-volume contracts are called out from the latest cached snapshot, or from a live query if one is run.  This allows the user to quickly see which contracts saw the largest volume on that given query.
+- **Top volume:** the highest-volume contracts are called out from the latest cached snapshot, or from a live query if one is run.  This allows the user to quickly see which contracts saw the largest volume on that given query along with the premium paid ($).
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_3.png" alt="Top volume callouts">
