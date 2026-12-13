@@ -45,18 +45,19 @@ normal, and which strikes are drawing paired call/put positioning.
 </p>
 
 
+- **Hover for information:** You can hover the mouse cursor over any of the squares (contracts) to gain information regarding open interest, premium, and volume seen that day:
+
+<p align="center">
+  <img src="docs/screenshots/home_breakdown_5.png" alt="contract information">
+</p>
+
+
 - **Contract history:** The user can manually click on any of the contract squares across the chain to then access a pop-up window which shows that contract's year-to-date volume next to the stock's 1-year price.  This is how the user can diagnose when the majority of the open interest was established and if it was very recently, or at an earlier time.
 
 <p align="center">
   <img src="docs/screenshots/home_breakdown_4.png" alt="contract history">
 </p>
 
-
-- **Hover for information:** You can hover the mouse cursor over any of the squares (contracts) to gain information regarding open interest, premium, and volume seen that day:
-
-<p align="center">
-  <img src="docs/screenshots/home_breakdown_5.png" alt="contract information">
-</p>
 
 
 
